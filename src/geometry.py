@@ -3,11 +3,11 @@ from manifold3d import CrossSection as Section, Manifold, OpType
 
 from catalog import COLUMNS, catalog
 
-PITCH = 19.6
+PITCH = 18.4
 RAIL_H = 5.2
 RAIL_Z = .6
-DEPTH = 11.6
-LABEL_OFFSET = 9.6
+DEPTH = 10.4
+LABEL_OFFSET = 9.0
 CENTER = (165, 160)
 
 
@@ -76,7 +76,7 @@ def tag(s):
 def pad(s):
     """Local origin at the sample center. Attachment edge is y = -DEPTH/2."""
     h = s.layers / 5
-    w = 13 if s.bank == 1 else 16
+    w = 12 if s.bank == 1 else (16 if s.family in ("BF","BS","DT") else 15)
     d = DEPTH
     if s.family in ("BF", "BS"):
         # An open tunnel. Both piers have their own neck on layer one.
@@ -127,13 +127,26 @@ def carrier(samples):
     return base + union(lettering).extrude(.4).translate((0, 0, RAIL_Z))
 
 
+def tongue(s):
+    """Lap layer two under pads whose separate wall settings interrupt the seam."""
+    x, y = center(s)
+    if s.family in ("BS", "BF"):
+        contour = box(3, 2.4, 6.5) + box(3, 2.4, -6.5)
+    else:
+        contour = box(4, 2.4)
+    return contour.extrude(.2).translate((x, y-DEPTH/2+1.2, .2))
+
+
 def parts():
     samples = catalog()
     frame = carrier(samples)
-    yield "H3C | carrier + key", {}, frame
+    keys = {s.code: tongue(s) for s in samples if s.family in ("OL", "BS", "BF")}
+    frame += Manifold.batch_boolean(list(keys.values()), OpType.Add)
+    yield "H3C | carrier + key", dict(infill_direction=0, top_surface_pattern="monotonic"), frame
     for s in samples:
         name = f"{s.code} | {s.title} | {s.value}"
-        yield name, s.settings, pad(s).translate((*center(s), 0))
+        solid = pad(s).translate((*center(s), 0))
+        yield name, s.settings, solid - keys[s.code] if s.code in keys else solid
 
 
 def validate(items):

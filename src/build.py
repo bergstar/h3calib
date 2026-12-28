@@ -1,0 +1,116 @@
+"""Build the editable, unsliced Bambu Studio project from stock local presets."""
+import argparse
+import json
+from pathlib import Path
+from uuid import uuid5, NAMESPACE_URL
+from xml.etree import ElementTree as ET
+from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
+
+from geometry import parts, validate
+from studio_profile import studio_defaults
+
+ROOT = Path(__file__).resolve().parents[1]
+PROJECT = ROOT / "print" / "H3C-04.3mf"
+APP = Path("/Applications/BambuStudio.app/Contents")
+STUDIO = APP / "MacOS/BambuStudio"
+BBL = APP / "Resources/profiles/BBL"
+TITLE = "H3C calibration"
+PROCESS = {
+    "top_shell_layers": "3", "top_shell_thickness": "0",
+    "bottom_shell_layers": "1", "bottom_shell_thickness": "0",
+    "wall_generator": "arachne", "wall_loops": "1",
+    "top_surface_speed": ["100"]*3,
+    "internal_solid_infill_speed": ["120"]*3,
+    "sparse_infill_pattern": "zig-zag", "sparse_infill_density": "15%",
+    "minimum_sparse_infill_area": "0", "detect_narrow_internal_solid_infill": "0",
+    "elefant_foot_compensation": "0", "ironing_type": "no ironing",
+    "brim_type": "no_brim", "skirt_loops": "0", "enable_support": "0",
+    "enable_prime_tower": "0", "print_sequence": "by layer",
+}
+
+
+def meta(node, **values):
+    for key, value in values.items():
+        ET.SubElement(node, "metadata", key=key, value=str(value))
+
+
+def xml(node):
+    ET.indent(node)
+    return ET.tostring(node, "utf-8", xml_declaration=True)
+
+
+def models(items, version):
+    model = ET.Element("model", unit="millimeter", attrib={
+        "xml:lang": "en-US", "xmlns": "http://schemas.microsoft.com/3dmanufacturing/core/2015/02",
+        "xmlns:BambuStudio": "http://schemas.bambulab.com/package/2021"})
+    for name, text in [("Application", f"BambuStudio-{version}"),
+                       ("BambuStudio:3mfVersion", "1"), ("Title", TITLE)]:
+        ET.SubElement(model, "metadata", name=name).text = text
+    resources = ET.SubElement(model, "resources")
+    config = ET.Element("config")
+    obj_id = str(len(items)+1)
+    obj = ET.SubElement(config, "object", id=obj_id)
+    meta(obj, name=TITLE, extruder=1)
+    ET.SubElement(obj, "metadata", face_count=str(sum(m.num_tri() for _, _, m in items)))
+    for i, (name, settings, solid) in enumerate(items, 1):
+        mesh = solid.to_mesh64()
+        resource = ET.SubElement(resources, "object", id=str(i), type="model")
+        body = ET.SubElement(resource, "mesh")
+        verts, tris = ET.SubElement(body, "vertices"), ET.SubElement(body, "triangles")
+        for x, y, z in mesh.vert_properties:
+            ET.SubElement(verts, "vertex", x=f"{x:.7f}", y=f"{y:.7f}", z=f"{z:.7f}")
+        for a, b, c in mesh.tri_verts:
+            ET.SubElement(tris, "triangle", v1=str(a), v2=str(b), v3=str(c))
+        uid = str(uuid5(NAMESPACE_URL, "h3calib/"+name))
+        part = ET.SubElement(obj, "part", id=str(i), subtype="normal_part", uuid=uid)
+        meta(part, name=name, **settings)
+        ET.SubElement(part, "mesh_stat", face_count=str(solid.num_tri()), edges_fixed="0",
+                      degenerate_facets="0", facets_removed="0", facets_reversed="0", backwards_edges="0")
+    assembly = ET.SubElement(resources, "object", id=obj_id, type="model")
+    comp = ET.SubElement(assembly, "components")
+    for i in range(1, len(items)+1):
+        ET.SubElement(comp, "component", objectid=str(i))
+    ET.SubElement(ET.SubElement(model, "build"), "item", objectid=obj_id, printable="1",
+                  transform="1 0 0 0 1 0 0 0 1 0 0 0")
+    plate = ET.SubElement(config, "plate")
+    meta(plate, plater_id=1, plater_name=TITLE, locked="false", filament_map_mode="Auto For Flush",
+         filament_maps=1, filament_volume_maps=0)
+    meta(ET.SubElement(plate, "model_instance"), object_id=obj_id, instance_id=0, identify_id=1)
+    ET.SubElement(config, "assemble")
+    return xml(model), xml(config)
+
+
+def build(studio=STUDIO, profiles=BBL, destination=PROJECT):
+    items = list(parts())
+    sheet = validate(items)
+    project = studio_defaults(studio, profiles)
+    changes = sorted(k for k, v in PROCESS.items() if project[k] != v)
+    project.update(PROCESS, curr_bed_type="Textured PEI Plate",
+                   different_settings_to_system=[";".join(changes), "", ""])
+    model, settings = models(items, project["version"])
+    types = ET.Element("Types", xmlns="http://schemas.openxmlformats.org/package/2006/content-types")
+    for ext, mime in [("rels", "application/vnd.openxmlformats-package.relationships+xml"),
+                      ("model", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml"),
+                      ("config", "application/octet-stream")]:
+        ET.SubElement(types, "Default", Extension=ext, ContentType=mime)
+    rels = ET.Element("Relationships", xmlns="http://schemas.openxmlformats.org/package/2006/relationships")
+    ET.SubElement(rels, "Relationship", Id="rel-1", Target="/3D/3dmodel.model",
+                  Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel")
+    files = {
+        "[Content_Types].xml": xml(types), "_rels/.rels": xml(rels), "3D/3dmodel.model": model,
+        "Metadata/model_settings.config": settings,
+        "Metadata/project_settings.config": json.dumps(project, indent=2, sort_keys=True),
+    }
+    destination.parent.mkdir(exist_ok=True, parents=True)
+    with ZipFile(destination, "w") as archive:
+        for path, data in files.items():
+            archive.writestr(ZipInfo(path), data, compress_type=ZIP_DEFLATED)
+    print(destination)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--studio", type=Path, default=STUDIO)
+    parser.add_argument("--profiles", type=Path, default=BBL)
+    args = parser.parse_args()
+    build(args.studio, args.profiles)

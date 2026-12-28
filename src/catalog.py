@@ -74,12 +74,12 @@ def catalog():
         [(f"{v} mm/s", dict(bridge_speed=vector(v))) for v in (20, 30, 40, 50)])
 
     # Centre. Tiny speed differences prevent Studio grouping distinct top fills.
-    # They round to the same feed rate in the exported G-code.
+    # Use 0.001 mm/s steps so each value survives Studio’s six-digit serialization.
     row(1, 0, "TF", "square", "Top flow", "Top", "Top surface flow ratio",
         "Look across the middle of the un-ironed roof. Choose closed lines without raised ridges. "
         "Keep the calibrated filament flow unchanged.", 7,
         [(f"{v:.2f}×", dict(top_solid_infill_flow_ratio=vector(v),
-                           top_surface_speed=vector(100 + i/10000)))
+                           top_surface_speed=vector(100 + i/1000)))
          for i, v in enumerate((.96, .98, 1, 1.02, 1.04), 1)])
     row(1, 1, "TS", "square", "Top speed", "Top", "Top surface speed",
         "Compare sheen, corners and line continuity. Choose the fastest clean finish. Short paths "
@@ -97,7 +97,7 @@ def catalog():
         "Compare where Monotonic line turns near the wall. Choose the smallest extension that "
         "closes pinholes without leaving a raised rim. Values are percentages of line width.", 7,
         [(f"{v}%", dict(monotonic_travel_into_wall=f"{v}%", top_surface_pattern="monotonicline",
-                       top_surface_speed=vector(100 + i/10000)))
+                       top_surface_speed=vector(100 + i/1000)))
          for i, v in enumerate((0, 20, 45, 65, 85), 6)])
     row(1, 5, "TL", "square", "Roof depth", "Top", "Top shell layers",
         "Choose the fewest 0.20 mm layers that hide the 15% infill without pillowing. "

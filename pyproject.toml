@@ -1,0 +1,5 @@
+[project]
+name = "h3calib"
+version = "1.0.0"
+requires-python = ">=3.11"
+dependencies = ["manifold3d==4.0.0", "numpy>=2.0", "pillow>=11.0"]

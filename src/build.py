@@ -8,6 +8,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 from geometry import parts, validate
 from studio_profile import studio_defaults
+from preview import render, thumbnail
 
 ROOT = Path(__file__).resolve().parents[1]
 PROJECT = ROOT / "print" / "H3C-04.3mf"
@@ -74,7 +75,7 @@ def models(items, version):
                   transform="1 0 0 0 1 0 0 0 1 0 0 0")
     plate = ET.SubElement(config, "plate")
     meta(plate, plater_id=1, plater_name=TITLE, locked="false", filament_map_mode="Auto For Flush",
-         filament_maps=1, filament_volume_maps=0)
+         filament_maps=1, filament_volume_maps=0, thumbnail_file="Metadata/plate_1.png")
     meta(ET.SubElement(plate, "model_instance"), object_id=obj_id, instance_id=0, identify_id=1)
     ET.SubElement(config, "assemble")
     return xml(model), xml(config)
@@ -83,6 +84,7 @@ def models(items, version):
 def build(studio=STUDIO, profiles=BBL, destination=PROJECT):
     items = list(parts())
     sheet = validate(items)
+    preview = render(sheet)
     project = studio_defaults(studio, profiles)
     changes = sorted(k for k, v in PROCESS.items() if project[k] != v)
     project.update(PROCESS, curr_bed_type="Textured PEI Plate",
@@ -91,12 +93,15 @@ def build(studio=STUDIO, profiles=BBL, destination=PROJECT):
     types = ET.Element("Types", xmlns="http://schemas.openxmlformats.org/package/2006/content-types")
     for ext, mime in [("rels", "application/vnd.openxmlformats-package.relationships+xml"),
                       ("model", "application/vnd.ms-package.3dmanufacturing-3dmodel+xml"),
-                      ("config", "application/octet-stream")]:
+                      ("png", "image/png"), ("config", "application/octet-stream")]:
         ET.SubElement(types, "Default", Extension=ext, ContentType=mime)
     rels = ET.Element("Relationships", xmlns="http://schemas.openxmlformats.org/package/2006/relationships")
     ET.SubElement(rels, "Relationship", Id="rel-1", Target="/3D/3dmodel.model",
                   Type="http://schemas.microsoft.com/3dmanufacturing/2013/01/3dmodel")
+    ET.SubElement(rels, "Relationship", Id="rel-2", Target="/Metadata/plate_1.png",
+                  Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/thumbnail")
     files = {
+        "Metadata/plate_1.png": thumbnail(preview, 512),
         "[Content_Types].xml": xml(types), "_rels/.rels": xml(rels), "3D/3dmodel.model": model,
         "Metadata/model_settings.config": settings,
         "Metadata/project_settings.config": json.dumps(project, indent=2, sort_keys=True),
@@ -105,6 +110,9 @@ def build(studio=STUDIO, profiles=BBL, destination=PROJECT):
     with ZipFile(destination, "w") as archive:
         for path, data in files.items():
             archive.writestr(ZipInfo(path), data, compress_type=ZIP_DEFLATED)
+    if destination == PROJECT:
+        (ROOT/"docs").mkdir(exist_ok=True)
+        preview.save(ROOT/"docs/plate.png")
     print(destination)
 
 

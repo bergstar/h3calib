@@ -12,6 +12,8 @@ from tempfile import TemporaryDirectory
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
+from PIL import Image, ImageDraw
+
 from build import PROCESS, PROJECT, STUDIO, models
 from catalog import catalog, SPEEDS, FLOWS
 from geometry import center, LABEL_OFFSET, parts, validate
@@ -98,9 +100,33 @@ def per_mm(paths):
     return sum(p.extrusion for p in paths) / sum(p.length for p in paths)
 
 
+def check_first_layer(paths):
+    """Rasterize nominal bead widths as a connectivity check, not an adhesion model."""
+    scale = 12
+    mask = Image.new("L", (330*scale, 320*scale))
+    draw = ImageDraw.Draw(mask)
+    for p in paths:
+        if p.layer != 1 or p.extrusion <= 0:
+            continue
+        points = [(round(u*scale), round(v*scale)) for u, v in ((p.x0, p.y0), (p.x, p.y))]
+        width = round(p.width*scale)
+        draw.line(points, fill=255, width=width)
+        r = (width-1)/2
+        for x, y in points:
+            draw.ellipse((x-r, y-r, x+r, y+r), fill=255)
+    # Flood from the middle of a label rail, then look for unreached first-layer material.
+    x, y = center(next(s for s in catalog() if s.code == "EF3"))
+    seed = (round(x*scale), round((y-LABEL_OFFSET)*scale))
+    assert mask.getpixel(seed) == 255
+    ImageDraw.floodfill(mask, seed, 80)
+    assert mask.histogram()[255] == 0, "Disconnected layer-one paths at nominal width"
+    print("First-layer extrusion footprint connected at 12 pixels/mm.")
+
+
 def check_paths(path, factor):
     all_moves = list(moves(path))
     assert max(p.layer for p in all_moves) == 10
+    check_first_layer(all_moves)
     series = defaultdict(list)
     for s in catalog():
         x, y = center(s)

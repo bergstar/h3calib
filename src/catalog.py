@@ -22,9 +22,9 @@ class Sample:
 
 SPEEDS = (25, 32, 38, 45)
 FLOWS = (12, 18, 24, 30)
-PATTERNS = {"Monotonic": "monotonic", "Zigzag": "zig-zag",
+PATTERNS = {"Monotonic": "monotonic", "Rectilinear": "zig-zag",
             "Concentric": "concentric", "Monotonic line": "monotonicline",
-            "Archimedean": "archimedeanchords"}
+            "Archimedean Chords": "archimedeanchords"}
 COLUMNS = (4, 5, 4)
 
 
@@ -59,9 +59,10 @@ def catalog():
         "IS3 is the H3C Standard reference.", 7,
         [(f"{v:.2f} mm", ironing(spacing=v)) for v in (.13, .16, .19, .22)])
     row(0, 5, "IP", "circle", "Ironing pattern", "Top", "Ironing pattern and direction",
-        "Compare the plain control with two rectilinear directions and concentric paths. "
+        "Compare plain, rectilinear, curved and concentric paths. IS3 gives a second rectilinear angle (45°). "
         "Angles are the direction setting relative to infill. All ironed samples use 40 mm/s, 24%, 0.19 mm.", 7,
-        [("Off", {}), ("Zigzag 0°", ironing(direction=0)), ("Zigzag 45°", ironing()),
+        [("Off", {}), ("Rectilinear 0°", ironing(direction=0)),
+         ("Archimedean Chords", ironing(pattern="ironingarchimedeanspiral")),
          ("Concentric", ironing(pattern="concentric"))])
     row(0, 6, "BF", "triangle", "Bridge flow", "Underside", "Bridge flow",
         "Check the 10 mm open span between the two feet. Look for straight, joined strands without "
@@ -126,16 +127,16 @@ def catalog():
         "Look for even internal fill and few starts, gaps or piled-up turns. "
         "These surfaces have no cosmetic top skin.", 4,
         [(v, dict(solid, internal_solid_infill_pattern=PATTERNS[v]))
-         for v in ("Zigzag", "Monotonic", "Concentric", "Archimedean")])
+         for v in ("Rectilinear", "Monotonic", "Concentric", "Archimedean Chords")])
     row(2, 3, "IB", "triangle", "Internal bridges", "Top", "Sparse infill density under the roof",
-        "A two-layer roof covers zigzag infill. Choose the lightest support that avoids dips "
+        "A two-layer roof covers rectilinear infill. Choose the lightest support that avoids dips "
         "and open lines. The percentage controls sparse support beneath the internal bridge.", 8,
         [(f"{v}%", dict(sparse_infill_density=f"{v}%", top_shell_layers=2)) for v in (8, 14, 20, 26)])
     row(2, 4, "BP", "cross", "Bed pattern", "Underside", "Bottom surface pattern",
         "Compare the bed-side texture, corner closure and perimeter junction. Use the same "
         "build plate as your intended print.", 2,
         [(v, dict(bottom_surface_pattern=PATTERNS[v]))
-         for v in ("Zigzag", "Monotonic", "Concentric", "Archimedean")])
+         for v in ("Rectilinear", "Monotonic", "Concentric", "Archimedean Chords")])
     for i in range(2):
         row(2, 5+i, "OL", "cross", "Wall overlap", "Both", "Infill/wall overlap",
             "Inspect the wall joint on both faces. Choose the smallest percentage that closes "

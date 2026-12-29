@@ -1,0 +1,26 @@
+{
+    "bridge_speed": [
+        "20",
+        "20",
+        "20"
+    ],
+    "from": "User",
+    "infill_wall_overlap": "35%",
+    "inherits": "0.20mm Standard @BBL H3C",
+    "initial_layer_flow_ratio": "1.04",
+    "name": "0.20mm Standard @BBL H3C Calibrated",
+    "print_extruder_id": [
+        "1",
+        "1",
+        "1"
+    ],
+    "print_extruder_variant": [
+        "Direct Drive Standard",
+        "Direct Drive High Flow",
+        "Direct Drive TPU285"
+    ],
+    "print_settings_id": "0.20mm Standard @BBL H3C Calibrated",
+    "process_nozzle_diameter_mode": "single",
+    "top_surface_line_width": "0.36",
+    "version": "2.9.0.93"
+}

@@ -1,4 +1,4 @@
-"""Orthographic CAD preview from the actual ten cross sections of the assembly."""
+"""Orthographic CAD preview from the actual layer cross sections of the assembly."""
 import io
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
@@ -9,7 +9,9 @@ def render(sheet):
     x0, y0, _, x1, y1, z1 = sheet.bounding_box()
     dims = (round((x1-x0+16)*scale), round((y1-y0+16)*scale))
     height = Image.new("L", dims)
-    for layer in range(round(z1*5)):
+    layers = round(z1*5)
+    step = min(24, 255//layers)
+    for layer in range(layers):
         section = sheet.slice((layer+.5)/5)
         mask = Image.new("1", dims)
         pen = ImageDraw.Draw(mask)
@@ -18,8 +20,8 @@ def render(sheet):
         for ring in sorted(rings, key=lambda p: -abs(signed_area(p))):
             points = [(round((x-x0+8)*scale), round((y1-y+8)*scale)) for x, y in ring]
             pen.polygon(points, fill=int(signed_area(ring)>0))
-        height.paste((layer+1)*24, mask=mask)
-    # Bevel lighting and a soft cast shadow make the 0.4 mm codes visible.
+        height.paste((layer+1)*step, mask=mask)
+    # Bevel lighting and a soft cast shadow make the height steps visible.
     h = np.asarray(height, dtype=np.float32)
     dz_y, dz_x = np.gradient(np.asarray(height.filter(ImageFilter.GaussianBlur(1.25)), dtype=np.float32))
     light = np.clip((dz_x+dz_y*1.6)*.045, -.8, .85)

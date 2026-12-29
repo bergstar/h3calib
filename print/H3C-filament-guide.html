@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H3C filament test</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink:#142c35; --sub:#50646c; --line:#c9d4d4; --paper:#f6f8f6; --accent:#006657;
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  background:var(--paper); color:var(--ink)
+}
+* { box-sizing:border-box }
+body { margin:0 }
+main { max-width:1400px; margin:auto; padding:22px clamp(14px,3vw,48px) 32px }
+h1,h2,p,ol { margin:0 }
+h1 { font-size:clamp(23px,2.2vw,32px); letter-spacing:-.04em; line-height:1.1 }
+h2 { font-size:17px; letter-spacing:-.02em }
+button { color:inherit; font:inherit; cursor:pointer }
+button:focus-visible { outline:3px solid #d66e14; outline-offset:2px; z-index:2 }
+header,.actions { display:flex; align-items:center; justify-content:space-between; gap:12px }
+.specs { color:var(--sub); font-size:13px; margin-top:4px }
+.actions button { background:white; border:1px solid var(--line); border-radius:7px; font-weight:600; font-size:14px; padding:8px 14px }
+.actions button:hover { border-color:var(--ink) }
+.print-it { margin:18px 0 6px; padding:14px 18px; background:white; border:1px solid var(--line); border-radius:10px }
+.print-it ol { margin-top:6px; padding-left:20px; columns:2; column-gap:40px }
+.print-it li { break-inside:avoid; margin-bottom:5px; font-size:14px }
+.temperature { --color:#92420b; --tint:#fdf1e5 }
+.flow { --color:#1859a4; --tint:#edf4fd }
+.ratio { --color:#6643a0; --tint:#f5f0fc }
+.save { --color:#006657 }
+.map-scroll { overflow-x:auto; padding:10px 3px 4px }
+/* The map is a scale drawing. --mm is one printed millimeter. */
+.plate { --mm:calc(100cqw/var(--w)); position:relative; container-type:inline-size; aspect-ratio:var(--w)/var(--h); min-width:940px }
+.plate>svg { position:absolute; inset:0; width:100%; height:100%; fill:#587471 }
+#spans { fill:#9fb3af }
+.head,.cell { position:absolute; left:calc(var(--x)*var(--mm)); top:calc(var(--y)*var(--mm)); width:calc(var(--cw)*var(--mm)); height:calc(var(--ch)*var(--mm)) }
+.head { display:flex; align-items:center; gap:calc(1.6*var(--mm)); color:var(--color); font-size:calc(3.6*var(--mm)); font-weight:700; letter-spacing:-.01em; white-space:nowrap }
+.number { display:inline-grid; place-items:center; flex:none; width:1.55em; height:1.55em; border-radius:50%; background:var(--color); color:white; font-size:.85em; letter-spacing:0 }
+.cell {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0; border-radius:calc(.8*var(--mm));
+  background:var(--tint); color:var(--ink); border:1px solid color-mix(in srgb,var(--color) 45%,white); font-variant-numeric:tabular-nums
+}
+.cell b { font-size:calc(3.5*var(--mm)); line-height:1.15 }
+.cell small { font-size:calc(2.5*var(--mm)); line-height:1.25; color:var(--color) }
+/* The comb and the bridge stay visible. The label fills the clear space behind the bridge. */
+.cell.temperature { background:transparent; border-color:transparent; align-items:flex-end; justify-content:flex-start }
+.cell.temperature b { width:calc(22*var(--mm)); font-size:calc(4.1*var(--mm)); line-height:1.35; color:var(--color); text-align:center }
+.cell:hover { box-shadow:0 0 0 1px var(--color) }
+.cell.off { background:#d5dddc; border-color:#d5dddc }
+.cell.off b,.cell.off small { color:#4d6067 }
+.cell[aria-pressed=true] { background:var(--color); border-color:var(--color); color:white }
+.cell[aria-pressed=true] small { color:white }
+.cell.temperature[aria-pressed=true] { background:color-mix(in srgb,var(--color) 14%,transparent); border-color:var(--color) }
+.steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-top:14px }
+.step { display:flex; flex-direction:column; gap:7px; padding:14px 16px; background:white; border:1px solid var(--line); border-top:4px solid var(--color); border-radius:10px; font-size:14px }
+.step h2 { display:flex; align-items:center; gap:8px; color:var(--color) }
+.step p { color:#344951 }
+.result { margin-top:auto; padding-top:8px; border-top:1px solid var(--line); color:var(--sub); font-size:13px }
+.result strong { display:block; min-height:1.3em; color:var(--ink); font-size:21px; line-height:1.3; letter-spacing:-.02em }
+.result strong:empty::before { content:"–"; color:#adc0bd }
+#storage { margin-top:14px; color:var(--sub); font-size:13px }
+.print-only { display:none }
+@media (max-width:1100px) { .steps { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media (max-width:700px) {
+  header { flex-wrap:wrap }
+  .print-it ol { columns:1 }
+  .steps { grid-template-columns:1fr }
+}
+@page { size:A4 landscape; margin:6.5mm 7mm }
+@media print {
+  :root { --paper:white; background:white; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  main { max-width:none; padding:0 }
+  .actions,.print-it,#storage { display:none }
+  .print-only { display:block; color:var(--sub); font-size:9pt; text-align:right }
+  h1 { font-size:18pt }
+  .specs { margin-top:1px; font-size:9pt }
+  header { height:12mm; align-items:flex-start }
+  .map-scroll { overflow:visible; padding:0 }
+  /* Actual size, so the print can lie next to its map. */
+  .plate { min-width:0; width:calc(var(--w)*1mm); margin:auto }
+  .steps { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4mm; margin-top:3mm }
+  .step { padding:2.5mm 3mm; gap:1.5mm; border-radius:2mm; font-size:9pt; line-height:1.36 }
+  .step h2 { font-size:11pt }
+  .result { font-size:9pt; padding-top:1.5mm }
+  .result strong { font-size:13pt; min-height:8mm }
+  .result strong:empty { display:flex; align-items:flex-end; gap:2mm }
+  .result strong:empty::before { content:""; flex:1; border-bottom:1px solid #849895 }
+  .result strong:empty::after { content:attr(data-unit); font-size:9pt; font-weight:400; line-height:1; letter-spacing:0 }
+  .fields { display:flex; gap:6mm; margin-top:4mm; color:var(--ink); text-align:left }
+  .fields span { display:flex; gap:2mm; flex:2 }
+  .fields span:first-child { flex:4 }
+  .fields span::after { content:""; flex:1; border-bottom:1px solid #849895 }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>H3C filament test</h1>
+      <p class="specs">PLA from any brand &nbsp;·&nbsp; standard 0.4 mm nozzle &nbsp;·&nbsp; print this before the calibration sheet</p>
+    </div>
+    <div class="actions">
+      <button id="reset">Start over</button>
+      <button id="print">Print worksheet</button>
+    </div>
+    <div class="print-only"><b>Top view · Ring at upper left · Actual size at 100%</b><br>Each row starts with a shape. The ticks under a patch give its place in the row. One wide tick is 5.</div>
+  </header>
+  <section class="print-it">
+    <h2>Before you print</h2>
+    <ol>
+      <li>Open <b>H3C-filament.3mf</b> from your disk as a project. Keep its filament setting, Generic PLA, and only assign your spool to it. Another preset, or a sync from the AMS, brings its own flow limit back.</li>
+      <li>Slice it and check two views in the preview. <b>Temperature</b> shows 240&nbsp;°C from layer 3, then 10&nbsp;°C less every two layers. <b>Flow</b> reaches about 27.5 mm³/s. If it is lower, the preset was swapped.</li>
+      <li>When you send it, turn on bed leveling and flow dynamics calibration.</li>
+      <li>Stay near the printer. At layer 3 its screen should show the nozzle heating to 240&nbsp;°C. If it stays at 220&nbsp;°C, stop, because all rows would be alike. The fastest patches are meant to fail, so clicking there is normal. If the printer stops with a clog or extruder message, that patch is too fast. Finished rows still count. For a full sheet, set the project’s Max volumetric speed to the last flow that worked and print again.</li>
+    </ol>
+  </section>
+  <div class="map-scroll">
+    <div class="plate" id="plate"><svg id="sheet" aria-hidden="true"><path id="outline"/><path id="spans"/></svg></div>
+  </div>
+  <div class="steps">
+    <section class="step temperature">
+      <h2><span class="number">1</span>Temperature</h2>
+      <p>Compare all five rows: the combs, and the bridges from both sides. Choose the row with the fewest hairs and the flattest bridge. If two look alike, take the hotter one, because its layers bond better. Hairs in every row usually mean damp filament.</p>
+      <p class="result">Nozzle temperature<strong id="temperature" data-unit="°C"></strong></p>
+    </section>
+    <section class="step flow">
+      <h2><span class="number">2</span>Maximum flow</h2>
+      <p>Stay in that row and go right. Stop at the first patch with gaps between its lines or a rough, thin surface. Turning from shiny to dull is fine. Take the patch before it and enter its small number, which is 10% lower to be safe.</p>
+      <p class="result">Max volumetric speed<strong id="flow" data-unit="mm³/s"></strong></p>
+    </section>
+    <section class="step ratio">
+      <h2><span class="number">3</span>Flow ratio</h2>
+      <p>In the bottom row, choose the smoothest tile. Judge it halfway between the edge and the center. Too little plastic leaves gaps between the lines. Too much leaves ridges you can feel.</p>
+      <p class="result">Flow ratio<strong id="ratio" data-unit=""></strong></p>
+    </section>
+    <section class="step save">
+      <h2><span class="number">4</span>Save it in Studio</h2>
+      <p>Start a new project, choose Generic PLA and open its settings. Enter the three numbers. The temperature goes in both Initial layer and Other layers. Save it under your filament’s name.</p>
+      <p>Then print the calibration sheet with it. If your limit is below 19 mm³/s, its fastest swatches (SS4, then TS4 and SS3) run at your limit instead of their label.</p>
+    </section>
+  </div>
+  <div class="print-only fields"><span>Filament</span><span>Build plate</span><span>Date</span></div>
+  <p id="storage" role="status"></p>
+</main>
+<script>
+'use strict';
+const plate = {"w":269.0,"h":110.24,"outline":"M0.00 13.00L0.06 13.70L0.22 14.39L0.49 15.04L0.86 15.65L1.32 16.18L1.85 16.64L2.46 17.01L3.11 17.28L3.80 17.44L4.50 17.50L5.20 17.44L5.89 17.28L6.54 17.01L7.15 16.64L7.68 16.18L8.00 15.81L8.00 21.84L8.00 39.24L8.00 56.64L8.00 88.44L8.00 108.84L99.38 108.84L99.38 110.24L100.22 110.24L100.22 108.84L123.48 108.84L123.48 110.24L124.32 110.24L124.32 108.84L125.68 108.84L125.68 110.24L126.52 110.24L126.52 108.84L147.58 108.84L147.58 110.24L148.42 110.24L148.42 108.84L149.78 108.84L149.78 110.24L150.62 110.24L150.62 108.84L151.98 108.84L151.98 110.24L152.82 110.24L152.82 108.84L171.68 108.84L171.68 110.24L172.52 110.24L172.52 108.84L173.88 108.84L173.88 110.24L174.72 110.24L174.72 108.84L176.08 108.84L176.08 110.24L176.92 110.24L176.92 108.84L178.28 108.84L178.28 110.24L179.12 110.24L179.12 108.84L198.10 108.84L198.10 110.24L203.10 110.24L203.10 108.84L222.20 108.84L222.20 110.24L227.20 110.24L227.20 108.84L228.56 108.84L228.56 110.24L229.40 110.24L229.40 108.84L246.30 108.84L246.30 110.24L251.30 110.24L251.30 108.84L252.66 108.84L252.66 110.24L253.50 110.24L253.50 108.84L254.86 108.84L254.86 110.24L255.70 110.24L255.70 108.84L263.00 108.84L269.00 108.84L269.00 91.44L269.00 74.04L269.00 56.64L269.00 39.24L269.00 21.84L269.00 7.00L65.00 7.00L65.00 18.84L63.00 18.84L63.00 12.84L59.00 12.84L45.00 12.84L41.00 12.84L41.00 18.84L39.00 18.84L38.72 18.84L38.72 16.84L38.72 12.92L38.72 10.92L38.72 7.00L37.88 7.00L37.88 10.92L37.88 12.92L37.88 16.84L37.88 18.84L35.12 18.84L35.12 16.84L35.12 12.92L35.12 10.92L35.12 7.00L34.28 7.00L34.28 10.92L34.28 12.92L34.28 16.84L34.28 18.84L31.52 18.84L31.52 16.84L31.52 12.92L31.52 10.92L31.52 7.00L30.68 7.00L30.68 10.92L30.68 12.92L30.68 16.84L30.68 18.84L27.92 18.84L27.92 16.84L27.92 12.92L27.92 10.92L27.92 7.00L27.08 7.00L27.08 10.92L27.08 12.92L27.08 16.84L27.08 18.84L24.32 18.84L24.32 16.84L24.32 12.92L24.32 10.92L24.32 7.00L23.48 7.00L23.48 10.92L23.48 12.92L23.48 16.84L23.48 18.84L20.72 18.84L20.72 16.84L20.72 12.92L20.72 10.92L20.72 7.00L19.88 7.00L19.88 10.92L19.88 12.92L19.88 16.84L19.88 18.84L17.12 18.84L17.12 16.84L17.12 12.92L17.12 10.92L17.12 7.00L16.28 7.00L16.28 10.92L16.28 12.92L16.28 16.84L16.28 18.84L16.00 18.84L14.00 18.84L14.00 7.00L8.00 7.00L8.00 10.19L7.68 9.82L7.15 9.36L6.54 8.99L5.89 8.72L5.20 8.56L4.50 8.50L3.80 8.56L3.11 8.72L2.46 8.99L1.85 9.36L1.32 9.82L0.86 10.35L0.49 10.96L0.22 11.61L0.06 12.30ZM2.19 13.41L2.15 13.00L2.19 12.59L2.29 12.20L2.46 11.82L2.70 11.49L2.99 11.20L3.32 10.96L3.70 10.79L4.09 10.69L4.50 10.65L4.91 10.69L5.30 10.79L5.67 10.96L6.01 11.20L6.30 11.49L6.54 11.82L6.71 12.20L6.81 12.59L6.85 13.00L6.81 13.41L6.71 13.80L6.54 14.18L6.30 14.51L6.01 14.80L5.67 15.04L5.30 15.21L4.91 15.31L4.50 15.35L4.09 15.31L3.70 15.21L3.32 15.04L2.99 14.80L2.70 14.51L2.46 14.18L2.29 13.80ZM11.00 50.36L9.44 48.80L11.00 47.24L12.56 48.80ZM9.45 84.84L11.00 82.10L12.55 84.84ZM9.50 101.60L9.50 100.40L12.50 100.40L12.50 101.60ZM9.53 66.76L9.53 65.64L10.44 65.64L10.44 64.73L11.56 64.73L11.56 65.64L12.47 65.64L12.47 66.76L11.56 66.76L11.56 67.67L10.44 67.67L10.44 66.76ZM9.66 14.36L9.61 14.00L9.66 13.64L9.80 13.31L10.02 13.02L10.30 12.80L10.64 12.66L11.00 12.61L11.36 12.66L11.70 12.80L11.98 13.02L12.20 13.31L12.34 13.64L12.39 14.00L12.34 14.36L12.20 14.69L11.98 14.98L11.70 15.20L11.36 15.34L11.00 15.39L10.64 15.34L10.30 15.20L10.02 14.98L9.80 14.69ZM9.73 32.68L9.73 30.12L12.27 30.12L12.27 32.68ZM14.00 105.84L14.00 91.44L80.58 91.44L80.58 92.84L81.42 92.84L81.42 91.44L112.68 91.44L112.68 92.84L113.52 92.84L113.52 91.44L114.88 91.44L114.88 92.84L115.72 92.84L115.72 91.44L144.78 91.44L144.78 92.84L145.62 92.84L145.62 91.44L146.98 91.44L146.98 92.84L147.82 92.84L147.82 91.44L149.18 91.44L149.18 92.84L150.02 92.84L150.02 91.44L176.88 91.44L176.88 92.84L177.72 92.84L177.72 91.44L179.08 91.44L179.08 92.84L179.92 92.84L179.92 91.44L181.28 91.44L181.28 92.84L182.12 92.84L182.12 91.44L183.48 91.44L183.48 92.84L184.32 92.84L184.32 91.44L211.30 91.44L211.30 92.84L216.30 92.84L216.30 91.44L243.40 91.44L243.40 92.84L248.40 92.84L248.40 91.44L249.76 91.44L249.76 92.84L250.60 92.84L250.60 91.44L263.00 91.44L263.00 94.00L87.80 94.00L87.80 105.84ZM14.00 88.44L14.00 74.04L64.00 74.04L80.58 74.04L80.58 75.44L81.42 75.44L81.42 74.04L112.68 74.04L112.68 75.44L113.52 75.44L113.52 74.04L114.88 74.04L114.88 75.44L115.72 75.44L115.72 74.04L144.78 74.04L144.78 75.44L145.62 75.44L145.62 74.04L146.98 74.04L146.98 75.44L147.82 75.44L147.82 74.04L149.18 74.04L149.18 75.44L150.02 75.44L150.02 74.04L176.88 74.04L176.88 75.44L177.72 75.44L177.72 74.04L179.08 74.04L179.08 75.44L179.92 75.44L179.92 74.04L181.28 74.04L181.28 75.44L182.12 75.44L182.12 74.04L183.48 74.04L183.48 75.44L184.32 75.44L184.32 74.04L211.30 74.04L211.30 75.44L216.30 75.44L216.30 74.04L243.40 74.04L243.40 75.44L248.40 75.44L248.40 74.04L249.76 74.04L249.76 75.44L250.60 75.44L250.60 74.04L263.00 74.04L263.00 76.60L65.00 76.60L65.00 88.44L63.00 88.44L63.00 82.44L59.00 82.44L45.00 82.44L41.00 82.44L41.00 88.44L39.00 88.44L38.72 88.44L38.72 86.44L38.72 82.52L38.72 80.52L38.72 76.60L37.88 76.60L37.88 80.52L37.88 82.52L37.88 86.44L37.88 88.44L35.12 88.44L35.12 86.44L35.12 82.52L35.12 80.52L35.12 76.60L34.28 76.60L34.28 80.52L34.28 82.52L34.28 86.44L34.28 88.44L31.52 88.44L31.52 86.44L31.52 82.52L31.52 80.52L31.52 76.60L30.68 76.60L30.68 80.52L30.68 82.52L30.68 86.44L30.68 88.44L27.92 88.44L27.92 86.44L27.92 82.52L27.92 80.52L27.92 76.60L27.08 76.60L27.08 80.52L27.08 82.52L27.08 86.44L27.08 88.44L24.32 88.44L24.32 86.44L24.32 82.52L24.32 80.52L24.32 76.60L23.48 76.60L23.48 80.52L23.48 82.52L23.48 86.44L23.48 88.44L20.72 88.44L20.72 86.44L20.72 82.52L20.72 80.52L20.72 76.60L19.88 76.60L19.88 80.52L19.88 82.52L19.88 86.44L19.88 88.44L17.12 88.44L17.12 86.44L17.12 82.52L17.12 80.52L17.12 76.60L16.28 76.60L16.28 80.52L16.28 82.52L16.28 86.44L16.28 88.44L16.00 88.44ZM14.00 71.04L14.00 56.64L80.58 56.64L80.58 58.04L81.42 58.04L81.42 56.64L112.68 56.64L112.68 58.04L113.52 58.04L113.52 56.64L114.88 56.64L114.88 58.04L115.72 58.04L115.72 56.64L144.78 56.64L144.78 58.04L145.62 58.04L145.62 56.64L146.98 56.64L146.98 58.04L147.82 58.04L147.82 56.64L149.18 56.64L149.18 58.04L150.02 58.04L150.02 56.64L176.88 56.64L176.88 58.04L177.72 58.04L177.72 56.64L179.08 56.64L179.08 58.04L179.92 58.04L179.92 56.64L181.28 56.64L181.28 58.04L182.12 58.04L182.12 56.64L183.48 56.64L183.48 58.04L184.32 58.04L184.32 56.64L211.30 56.64L211.30 58.04L216.30 58.04L216.30 56.64L243.40 56.64L243.40 58.04L248.40 58.04L248.40 56.64L249.76 56.64L249.76 58.04L250.60 58.04L250.60 56.64L263.00 56.64L263.00 59.20L65.00 59.20L65.00 71.04L63.00 71.04L63.00 65.04L59.00 65.04L45.00 65.04L41.00 65.04L41.00 71.04L39.00 71.04L38.72 71.04L38.72 69.04L38.72 65.12L38.72 63.12L38.72 59.20L37.88 59.20L37.88 63.12L37.88 65.12L37.88 69.04L37.88 71.04L35.12 71.04L35.12 69.04L35.12 65.12L35.12 63.12L35.12 59.20L34.28 59.20L34.28 63.12L34.28 65.12L34.28 69.04L34.28 71.04L31.52 71.04L31.52 69.04L31.52 65.12L31.52 63.12L31.52 59.20L30.68 59.20L30.68 63.12L30.68 65.12L30.68 69.04L30.68 71.04L27.92 71.04L27.92 69.04L27.92 65.12L27.92 63.12L27.92 59.20L27.08 59.20L27.08 63.12L27.08 65.12L27.08 69.04L27.08 71.04L24.32 71.04L24.32 69.04L24.32 65.12L24.32 63.12L24.32 59.20L23.48 59.20L23.48 63.12L23.48 65.12L23.48 69.04L23.48 71.04L20.72 71.04L20.72 69.04L20.72 65.12L20.72 63.12L20.72 59.20L19.88 59.20L19.88 63.12L19.88 65.12L19.88 69.04L19.88 71.04L17.12 71.04L17.12 69.04L17.12 65.12L17.12 63.12L17.12 59.20L16.28 59.20L16.28 63.12L16.28 65.12L16.28 69.04L16.28 71.04L16.00 71.04ZM14.00 53.64L14.00 39.24L80.58 39.24L80.58 40.64L81.42 40.64L81.42 39.24L112.68 39.24L112.68 40.64L113.52 40.64L113.52 39.24L114.88 39.24L114.88 40.64L115.72 40.64L115.72 39.24L144.78 39.24L144.78 40.64L145.62 40.64L145.62 39.24L146.98 39.24L146.98 40.64L147.82 40.64L147.82 39.24L149.18 39.24L149.18 40.64L150.02 40.64L150.02 39.24L176.88 39.24L176.88 40.64L177.72 40.64L177.72 39.24L179.08 39.24L179.08 40.64L179.92 40.64L179.92 39.24L181.28 39.24L181.28 40.64L182.12 40.64L182.12 39.24L183.48 39.24L183.48 40.64L184.32 40.64L184.32 39.24L211.30 39.24L211.30 40.64L216.30 40.64L216.30 39.24L243.40 39.24L243.40 40.64L248.40 40.64L248.40 39.24L249.76 39.24L249.76 40.64L250.60 40.64L250.60 39.24L263.00 39.24L263.00 41.80L65.00 41.80L65.00 53.64L63.00 53.64L63.00 47.64L59.00 47.64L45.00 47.64L41.00 47.64L41.00 53.64L39.00 53.64L38.72 53.64L38.72 51.64L38.72 47.72L38.72 45.72L38.72 41.80L37.88 41.80L37.88 45.72L37.88 47.72L37.88 51.64L37.88 53.64L35.12 53.64L35.12 51.64L35.12 47.72L35.12 45.72L35.12 41.80L34.28 41.80L34.28 45.72L34.28 47.72L34.28 51.64L34.28 53.64L31.52 53.64L31.52 51.64L31.52 47.72L31.52 45.72L31.52 41.80L30.68 41.80L30.68 45.72L30.68 47.72L30.68 51.64L30.68 53.64L27.92 53.64L27.92 51.64L27.92 47.72L27.92 45.72L27.92 41.80L27.08 41.80L27.08 45.72L27.08 47.72L27.08 51.64L27.08 53.64L24.32 53.64L24.32 51.64L24.32 47.72L24.32 45.72L24.32 41.80L23.48 41.80L23.48 45.72L23.48 47.72L23.48 51.64L23.48 53.64L20.72 53.64L20.72 51.64L20.72 47.72L20.72 45.72L20.72 41.80L19.88 41.80L19.88 45.72L19.88 47.72L19.88 51.64L19.88 53.64L17.12 53.64L17.12 51.64L17.12 47.72L17.12 45.72L17.12 41.80L16.28 41.80L16.28 45.72L16.28 47.72L16.28 51.64L16.28 53.64L16.00 53.64ZM14.00 36.24L14.00 21.84L80.58 21.84L80.58 23.24L81.42 23.24L81.42 21.84L112.68 21.84L112.68 23.24L113.52 23.24L113.52 21.84L114.88 21.84L114.88 23.24L115.72 23.24L115.72 21.84L144.78 21.84L144.78 23.24L145.62 23.24L145.62 21.84L146.98 21.84L146.98 23.24L147.82 23.24L147.82 21.84L149.18 21.84L149.18 23.24L150.02 23.24L150.02 21.84L176.88 21.84L176.88 23.24L177.72 23.24L177.72 21.84L179.08 21.84L179.08 23.24L179.92 23.24L179.92 21.84L181.28 21.84L181.28 23.24L182.12 23.24L182.12 21.84L183.48 21.84L183.48 23.24L184.32 23.24L184.32 21.84L211.30 21.84L211.30 23.24L216.30 23.24L216.30 21.84L243.40 21.84L243.40 23.24L248.40 23.24L248.40 21.84L249.76 21.84L249.76 23.24L250.60 23.24L250.60 21.84L263.00 21.84L263.00 24.40L65.00 24.40L65.00 36.24L63.00 36.24L63.00 30.24L59.00 30.24L45.00 30.24L41.00 30.24L41.00 36.24L39.00 36.24L38.72 36.24L38.72 34.24L38.72 30.32L38.72 28.32L38.72 24.40L37.88 24.40L37.88 28.32L37.88 30.32L37.88 34.24L37.88 36.24L35.12 36.24L35.12 34.24L35.12 30.32L35.12 28.32L35.12 24.40L34.28 24.40L34.28 28.32L34.28 30.32L34.28 34.24L34.28 36.24L31.52 36.24L31.52 34.24L31.52 30.32L31.52 28.32L31.52 24.40L30.68 24.40L30.68 28.32L30.68 30.32L30.68 34.24L30.68 36.24L27.92 36.24L27.92 34.24L27.92 30.32L27.92 28.32L27.92 24.40L27.08 24.40L27.08 28.32L27.08 30.32L27.08 34.24L27.08 36.24L24.32 36.24L24.32 34.24L24.32 30.32L24.32 28.32L24.32 24.40L23.48 24.40L23.48 28.32L23.48 30.32L23.48 34.24L23.48 36.24L20.72 36.24L20.72 34.24L20.72 30.32L20.72 28.32L20.72 24.40L19.88 24.40L19.88 28.32L19.88 30.32L19.88 34.24L19.88 36.24L17.12 36.24L17.12 34.24L17.12 30.32L17.12 28.32L17.12 24.40L16.28 24.40L16.28 28.32L16.28 30.32L16.28 34.24L16.28 36.24L16.00 36.24ZM266.00 50.36L264.44 48.80L266.00 47.24L267.56 48.80ZM264.45 84.84L266.00 82.10L267.55 84.84ZM264.50 101.60L264.50 100.40L267.50 100.40L267.50 101.60ZM264.53 66.76L264.53 65.64L265.44 65.64L265.44 64.73L266.56 64.73L266.56 65.64L267.47 65.64L267.47 66.76L266.56 66.76L266.56 67.67L265.44 67.67L265.44 66.76ZM264.66 14.36L264.61 14.00L264.66 13.64L264.80 13.31L265.02 13.02L265.31 12.80L265.64 12.66L266.00 12.61L266.36 12.66L266.69 12.80L266.98 13.02L267.20 13.31L267.34 13.64L267.39 14.00L267.34 14.36L267.20 14.69L266.98 14.98L266.69 15.20L266.36 15.34L266.00 15.39L265.64 15.34L265.31 15.20L265.02 14.98L264.80 14.69ZM264.73 32.68L264.73 30.12L267.27 30.12L267.27 32.68Z","spans":"M45.00 82.44L45.00 88.44L59.00 88.44L59.00 82.44ZM45.00 65.04L45.00 71.04L59.00 71.04L59.00 65.04ZM45.00 47.64L45.00 53.64L59.00 53.64L59.00 47.64ZM45.00 30.24L45.00 36.24L59.00 36.24L59.00 30.24ZM45.00 12.84L45.00 18.84L59.00 18.84L59.00 12.84Z","heads":[{"kind":"temperature","text":"Temperature","x":16.0,"y":0,"w":60,"h":6},{"kind":"flow","text":"Maximum flow, slow to fast","x":65.0,"y":0,"w":60,"h":6},{"kind":"ratio","text":"Flow ratio","x":59.8,"y":94.0,"w":26,"h":14}]};
+const cells = [{"kind":"temperature","temperature":200,"value":200,"label":"200 °C","icon":"circle","mark":0,"x":16.0,"y":7.0,"w":47,"h":14},{"kind":"flow","temperature":200,"value":9,"label":"9 mm³/s","icon":"circle","mark":1,"x":65.0,"y":7.0,"w":32,"h":14,"enter":"8"},{"kind":"flow","temperature":200,"value":12,"label":"12 mm³/s","icon":"circle","mark":2,"x":98.2,"y":7.0,"w":32,"h":14,"enter":"10.5"},{"kind":"flow","temperature":200,"value":15,"label":"15 mm³/s","icon":"circle","mark":3,"x":131.4,"y":7.0,"w":32,"h":14,"enter":"13.5"},{"kind":"flow","temperature":200,"value":18,"label":"18 mm³/s","icon":"circle","mark":4,"x":164.6,"y":7.0,"w":32,"h":14,"enter":"16"},{"kind":"flow","temperature":200,"value":21,"label":"21 mm³/s","icon":"circle","mark":5,"x":197.8,"y":7.0,"w":32,"h":14,"enter":"18.5"},{"kind":"flow","temperature":200,"value":24,"label":"24 mm³/s","icon":"circle","mark":6,"x":231.0,"y":7.0,"w":32,"h":14,"enter":"21.5"},{"kind":"temperature","temperature":210,"value":210,"label":"210 °C","icon":"square","mark":0,"x":16.0,"y":24.4,"w":47,"h":14},{"kind":"flow","temperature":210,"value":9,"label":"9 mm³/s","icon":"square","mark":1,"x":65.0,"y":24.4,"w":32,"h":14,"enter":"8"},{"kind":"flow","temperature":210,"value":12,"label":"12 mm³/s","icon":"square","mark":2,"x":98.2,"y":24.4,"w":32,"h":14,"enter":"10.5"},{"kind":"flow","temperature":210,"value":15,"label":"15 mm³/s","icon":"square","mark":3,"x":131.4,"y":24.4,"w":32,"h":14,"enter":"13.5"},{"kind":"flow","temperature":210,"value":18,"label":"18 mm³/s","icon":"square","mark":4,"x":164.6,"y":24.4,"w":32,"h":14,"enter":"16"},{"kind":"flow","temperature":210,"value":21,"label":"21 mm³/s","icon":"square","mark":5,"x":197.8,"y":24.4,"w":32,"h":14,"enter":"18.5"},{"kind":"flow","temperature":210,"value":24,"label":"24 mm³/s","icon":"square","mark":6,"x":231.0,"y":24.4,"w":32,"h":14,"enter":"21.5"},{"kind":"temperature","temperature":220,"value":220,"label":"220 °C","icon":"diamond","mark":0,"x":16.0,"y":41.8,"w":47,"h":14},{"kind":"flow","temperature":220,"value":9,"label":"9 mm³/s","icon":"diamond","mark":1,"x":65.0,"y":41.8,"w":32,"h":14,"enter":"8"},{"kind":"flow","temperature":220,"value":12,"label":"12 mm³/s","icon":"diamond","mark":2,"x":98.2,"y":41.8,"w":32,"h":14,"enter":"10.5"},{"kind":"flow","temperature":220,"value":15,"label":"15 mm³/s","icon":"diamond","mark":3,"x":131.4,"y":41.8,"w":32,"h":14,"enter":"13.5"},{"kind":"flow","temperature":220,"value":18,"label":"18 mm³/s","icon":"diamond","mark":4,"x":164.6,"y":41.8,"w":32,"h":14,"enter":"16"},{"kind":"flow","temperature":220,"value":21,"label":"21 mm³/s","icon":"diamond","mark":5,"x":197.8,"y":41.8,"w":32,"h":14,"enter":"18.5"},{"kind":"flow","temperature":220,"value":24,"label":"24 mm³/s","icon":"diamond","mark":6,"x":231.0,"y":41.8,"w":32,"h":14,"enter":"21.5"},{"kind":"temperature","temperature":230,"value":230,"label":"230 °C","icon":"cross","mark":0,"x":16.0,"y":59.2,"w":47,"h":14},{"kind":"flow","temperature":230,"value":9,"label":"9 mm³/s","icon":"cross","mark":1,"x":65.0,"y":59.2,"w":32,"h":14,"enter":"8"},{"kind":"flow","temperature":230,"value":12,"label":"12 mm³/s","icon":"cross","mark":2,"x":98.2,"y":59.2,"w":32,"h":14,"enter":"10.5"},{"kind":"flow","temperature":230,"value":15,"label":"15 mm³/s","icon":"cross","mark":3,"x":131.4,"y":59.2,"w":32,"h":14,"enter":"13.5"},{"kind":"flow","temperature":230,"value":18,"label":"18 mm³/s","icon":"cross","mark":4,"x":164.6,"y":59.2,"w":32,"h":14,"enter":"16"},{"kind":"flow","temperature":230,"value":21,"label":"21 mm³/s","icon":"cross","mark":5,"x":197.8,"y":59.2,"w":32,"h":14,"enter":"18.5"},{"kind":"flow","temperature":230,"value":24,"label":"24 mm³/s","icon":"cross","mark":6,"x":231.0,"y":59.2,"w":32,"h":14,"enter":"21.5"},{"kind":"temperature","temperature":240,"value":240,"label":"240 °C","icon":"triangle up","mark":0,"x":16.0,"y":76.6,"w":47,"h":14},{"kind":"flow","temperature":240,"value":9,"label":"9 mm³/s","icon":"triangle up","mark":1,"x":65.0,"y":76.6,"w":32,"h":14,"enter":"8"},{"kind":"flow","temperature":240,"value":12,"label":"12 mm³/s","icon":"triangle up","mark":2,"x":98.2,"y":76.6,"w":32,"h":14,"enter":"10.5"},{"kind":"flow","temperature":240,"value":15,"label":"15 mm³/s","icon":"triangle up","mark":3,"x":131.4,"y":76.6,"w":32,"h":14,"enter":"13.5"},{"kind":"flow","temperature":240,"value":18,"label":"18 mm³/s","icon":"triangle up","mark":4,"x":164.6,"y":76.6,"w":32,"h":14,"enter":"16"},{"kind":"flow","temperature":240,"value":21,"label":"21 mm³/s","icon":"triangle up","mark":5,"x":197.8,"y":76.6,"w":32,"h":14,"enter":"18.5"},{"kind":"flow","temperature":240,"value":24,"label":"24 mm³/s","icon":"triangle up","mark":6,"x":231.0,"y":76.6,"w":32,"h":14,"enter":"21.5"},{"kind":"ratio","temperature":null,"value":0.92,"label":"0.92","icon":"flat bar","mark":1,"x":87.8,"y":94.0,"w":24,"h":14},{"kind":"ratio","temperature":null,"value":0.94,"label":"0.94","icon":"flat bar","mark":2,"x":113.0,"y":94.0,"w":24,"h":14},{"kind":"ratio","temperature":null,"value":0.96,"label":"0.96","icon":"flat bar","mark":3,"x":138.2,"y":94.0,"w":24,"h":14},{"kind":"ratio","temperature":null,"value":0.98,"label":"0.98","icon":"flat bar","mark":4,"x":163.4,"y":94.0,"w":24,"h":14},{"kind":"ratio","temperature":null,"value":1,"label":"1.00","icon":"flat bar","mark":5,"x":188.6,"y":94.0,"w":24,"h":14},{"kind":"ratio","temperature":null,"value":1.02,"label":"1.02","icon":"flat bar","mark":6,"x":213.8,"y":94.0,"w":24,"h":14},{"kind":"ratio","temperature":null,"value":1.04,"label":"1.04","icon":"flat bar","mark":7,"x":239.0,"y":94.0,"w":24,"h":14}];
+const $ = id => document.getElementById(id);
+const place = (node,c) => { for (const [k,v] of [['x',c.x],['y',c.y],['cw',c.w],['ch',c.h]]) node.style.setProperty('--' + k,v); };
+function el(tag,cls,text) {
+  const node = document.createElement(tag);
+  node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+const storageKey = 'h3c.filament';
+let picks = {}, persistent = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey)) || {};
+  for (const kind of ['temperature','flow','ratio'])
+    if (cells.some(c => c.kind === kind && c.value === saved[kind])) picks[kind] = saved[kind];
+  if (!picks.temperature) delete picks.flow;
+  localStorage.setItem(storageKey,JSON.stringify(picks));
+  persistent = true;
+} catch {}
+$('plate').style.setProperty('--w',plate.w);
+$('plate').style.setProperty('--h',plate.h);
+$('sheet').setAttribute('viewBox','0 0 ' + plate.w + ' ' + plate.h);
+$('outline').setAttribute('d',plate.outline);
+$('spans').setAttribute('d',plate.spans);
+plate.heads.forEach((h,i) => {
+  const head = el('div','head ' + h.kind);
+  head.append(el('span','number',String(i + 1)),h.text);
+  place(head,h);
+  $('plate').append(head);
+});
+const buttons = cells.map(c => {
+  const button = el('button','cell ' + c.kind);
+  button.append(el('b','',c.label));
+  if (c.enter) button.append(el('small','','enter ' + c.enter));
+  button.setAttribute('aria-label',(c.kind === 'flow' ? c.temperature + ' °C, ' : c.kind === 'ratio' ? 'Flow ratio ' : '') + c.label +
+    (c.kind === 'temperature' ? ' row' : '') + ', ' + c.icon + (c.mark ? ' row, sample ' + c.mark : ''));
+  place(button,c);
+  button.onclick = () => pick(c);
+  $('plate').append(button);
+  return button;
+});
+const isPicked = c => picks[c.kind] === c.value && (c.kind !== 'flow' || picks.temperature === c.temperature);
+function pick(c) {
+  const again = isPicked(c);
+  if (c.kind !== 'ratio' && picks.temperature !== c.temperature) delete picks.flow;
+  if (again) delete picks[c.kind];
+  else picks[c.kind] = c.value;
+  if (c.kind === 'flow') picks.temperature = c.temperature;
+  if (!picks.temperature) delete picks.flow;
+  show();
+}
+function show() {
+  cells.forEach((c,i) => {
+    buttons[i].setAttribute('aria-pressed',isPicked(c));
+    buttons[i].classList.toggle('off',c.kind === 'flow' && !!picks.temperature && picks.temperature !== c.temperature);
+  });
+  for (const kind of ['temperature','flow','ratio']) {
+    const c = cells.find(isPickedOf(kind));
+    $(kind).textContent = !c ? '' : kind === 'flow' ? c.enter + ' mm³/s' : c.label;
+  }
+  try { localStorage.setItem(storageKey,JSON.stringify(picks)); }
+  catch { persistent = false; }
+  $('storage').textContent = 'Click the map to note your choices. ' +
+    (persistent ? 'They stay in this browser until you start over.' : 'They are kept in this tab only.');
+}
+function isPickedOf(kind) { return c => c.kind === kind && isPicked(c); }
+$('reset').onclick = () => { picks = {}; show(); };
+$('print').onclick = () => window.print();
+show();
+</script>
+</body>
+</html>

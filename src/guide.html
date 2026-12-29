@@ -30,7 +30,7 @@ header,.tools,.legend-head { justify-content:space-between }
 .actions button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:38px; font-size:14px }
 .primary { background:var(--accent); color:white; border-color:var(--accent) }
 .primary:hover:not(:disabled) { background:#004d43 }
-.tools { margin:18px 0 7px }
+.tools { margin:18px 0 13px }
 .flip { gap:14px }
 .selector { background:#e3e9e7; gap:0; border-radius:8px; padding:3px }
 .selector button { font-size:14px; border:0; background:transparent; border-radius:5px; padding:6px 15px }
@@ -41,45 +41,41 @@ header,.tools,.legend-head { justify-content:space-between }
 input { border:0; padding:0; width:110px; font-size:14px; color:var(--ink); background:transparent }
 input:focus-visible { outline:none }
 .input:focus-within { outline:2px solid var(--accent); outline-offset:1px }
-.map-scroll { overflow:auto; padding:0 3px 4px }
-.plate { min-width:1040px; position:relative; padding-top:16px }
-.plate::before {
-  content:""; position:absolute; top:0; left:0; width:36px; height:19px;
-  background:radial-gradient(circle at 50% 38%,var(--paper) 3px,#839897 3.5px,#839897 4.2px,#d8e3e1 4.7px);
-  border:1px solid #adbfbe; border-radius:12px 12px 0 0
+.map-scroll { overflow:auto; padding:3px 3px 4px }
+/* The map is a scale drawing. --mm is one printed millimeter. */
+.plate {
+  --mm:calc(100cqw/var(--w)); position:relative; container-type:inline-size; aspect-ratio:var(--w)/var(--h);
+  min-width:1040px; max-width:calc((100vh - 326px)*var(--w)/var(--h)); margin:auto
 }
-.reverse .plate::before { left:auto; right:0 }
-.board { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:clamp(9px,1vw,17px) }
-.bank { display:grid; grid-template-columns:repeat(var(--cols),minmax(0,1fr)); gap:5px; position:relative }
-.bank::before,.spot::before,.spot::after { content:""; position:absolute; background:#adbfbe; pointer-events:none; z-index:-1 }
-.bank:not(:first-child)::before { left:-13px; width:13px; height:3px; top:49.5% }
-.spot::before { height:3px; width:8px; left:-8px; top:50% }
-.spot::after { height:8px; width:3px; top:-8px; left:50% }
-.spot.first::before,.spot.upper::after { display:none }
-.circle { --color:#1859a4; --tint:#edf4fd }
-.square { --color:#076858; --tint:#e9f6f2 }
-.diamond { --color:#6643a0; --tint:#f5f0fc }
-.cross { --color:#993961; --tint:#fff0f4 }
-.triangle { --color:#92420b; --tint:#fdf1e5 }
-.hexagon { --color:#3b4d5d; --tint:#edf1f4 }
+.plate>svg { position:absolute; inset:0; width:100%; height:100% }
+.reverse .plate>svg { transform:scaleX(-1) }
+.plate>svg { fill:#587471 }
+.ironing { --color:#1859a4; --tint:#edf4fd }
+.top { --color:#076858; --tint:#e9f6f2 }
+.solid { --color:#6643a0; --tint:#f5f0fc }
+.bed { --color:#993961; --tint:#fff0f4 }
+.bridge { --color:#92420b; --tint:#fdf1e5 }
+.gauge { --color:#3b4d5d; --tint:#edf1f4 }
 .spot {
-  position:relative; display:flex; flex-direction:column; align-items:center; justify-content:center;
-  background:var(--tint); color:var(--ink); border:1px solid color-mix(in srgb,var(--color) 30%,white);
-  height:clamp(46px,5.9vh,64px); padding:1px; gap:1px; border-radius:6px; container-type:inline-size
+  position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--tint); color:var(--ink); border:1px solid color-mix(in srgb,var(--color) 45%,white);
+  padding:0; border-radius:calc(.8*var(--mm)) calc(.8*var(--mm)) 0 0
 }
+.spot .code { font-size:calc(3.1*var(--mm)); line-height:1.15 }
 .code { display:inline-flex; align-items:center; gap:5px; color:var(--color); font-size:14px; font-weight:700; font-variant-numeric:tabular-nums }
 .mark { width:11px; height:11px; flex:none; fill:currentColor }
-.value { font:500 min(13px,var(--fit,17cqw))/1.3 Arial,sans-serif; font-variant-numeric:tabular-nums; white-space:nowrap; letter-spacing:-.012em }
-.tick { display:none }
+.marking { height:15px; flex:none; fill:currentColor }
+.shapes { display:flex; gap:4px; margin-left:auto; color:var(--color) }
+.value { font:500 calc(var(--fit)*var(--mm))/1.1 Arial,sans-serif; font-variant-numeric:tabular-nums; white-space:pre; letter-spacing:-.012em }
+.check { display:none }
 .picked { box-shadow:inset 0 0 0 1.5px var(--color) }
-.picked .tick { display:block; position:absolute; top:2px; right:2px; width:13px; height:13px; color:var(--color) }
+.picked .check { display:block; position:absolute; top:3%; right:2%; width:calc(2.6*var(--mm)); height:calc(2.6*var(--mm)); color:var(--color) }
 .spot.current { background:var(--color); color:white; border-color:var(--color); box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--color) }
-.current .code,.current .tick { color:white }
+.current .code,.current .check { color:white }
 .spot:hover { box-shadow:0 0 0 1px var(--color) }
 .detail { margin:12px 0 21px; padding:16px 18px; border:1px solid var(--line); border-radius:10px; background:white; gap:20px }
 .summary { min-width:200px; flex-direction:column; align-items:flex-start; gap:3px }
 .summary .code { font-size:17px }
-.summary .mark { width:15px; height:15px }
 .readout { font-size:21px; font-weight:700; line-height:1.15; letter-spacing:-.02em }
 #observation { flex:1 }
 #observation h2 { font-size:16px; margin-bottom:3px }
@@ -91,8 +87,9 @@ input:focus-visible { outline:none }
 .legend-head .hint { flex:0 1 auto }
 .legend { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px 15px }
 .item { display:flex; gap:8px; align-items:center; background:transparent; border:1px solid transparent; border-bottom:1px solid var(--line); border-radius:3px; padding:7px 4px; font-size:14px; font-weight:500; text-align:left }
-.item .code { min-width:43px }
-.side { margin-left:auto; color:var(--sub); font-size:12px }
+.item .code { min-width:28px }
+.name { white-space:nowrap }
+.side { min-width:56px; text-align:right; color:var(--sub); font-size:12px }
 .result { font-size:13px; font-weight:700; text-align:center; width:44px; color:var(--accent) }
 .result:empty { border-bottom:1px dashed #adc0bd }
 #storage { margin:16px 0 0; font-size:13px; color:var(--sub) }
@@ -127,7 +124,7 @@ input:focus-visible { outline:none }
   input { width:88px; font-size:16px }
   .specs { font-size:12px }
 }
-@page { size:A4 landscape; margin:7mm }
+@page { size:A4 landscape; margin:6.5mm 7mm }
 @media print {
   :root { --paper:white; background:white; print-color-adjust:exact; -webkit-print-color-adjust:exact }
   main { max-width:none; width:100%; margin:0; padding:0 }
@@ -137,25 +134,22 @@ input:focus-visible { outline:none }
   .brand>svg { width:33px; height:33px }
   h1 { font-size:18pt }
   .specs { margin-top:1px; font-size:9pt }
-  header { flex-wrap:nowrap; height:12mm }
+  header { flex-wrap:nowrap; height:12.5mm; align-items:flex-start }
   .map-scroll { overflow:visible; padding:0 }
-  .plate { min-width:0; padding-top:3.7mm }
-  .plate::before,.reverse .plate::before { left:0; right:auto }
-  .board { gap:10px }
-  .bank { gap:4px }
-  .spot,.spot.current { height:11.9mm; gap:2px; border-radius:4px; color:var(--ink); background:var(--tint); border:1px solid #aabbbc; box-shadow:none }
-  .current .code,.current .tick { color:var(--color) }
-  .code { font-size:10pt; gap:4px }
-  .value { font-size:min(9pt,var(--fit,17cqw)) }
-  .mark { width:10px; height:10px }
-  .legend-head { margin:3mm 0 1.3mm }
+  /* Actual size, so the print can lie next to its map. */
+  .plate { min-width:0; max-width:none; width:calc(var(--w)*1mm) }
+  .spot,.spot.current { color:var(--ink); background:var(--tint); border:1px solid color-mix(in srgb,var(--color) 45%,white); box-shadow:none }
+  .current .code,.current .check { color:var(--color) }
+  .mark { width:8.5px; height:8.5px }
+  .shapes { gap:2px }
+  .legend-head { margin:2mm 0 .5mm }
   .legend-head h2 { font-size:11pt }
   .legend { grid-template-columns:repeat(4,minmax(0,1fr)); gap:0 4mm }
-  .item { height:8.3mm; font-size:10pt; padding:0 2px; gap:5px }
-  .item .code { font-size:10pt; min-width:37px }
+  .item { height:6.4mm; font-size:9.5pt; padding:0 2px; gap:4px }
+  .item .code { font-size:9.5pt; min-width:22px }
   .side,.result { font-size:8.5pt }
-  .result { width:34px }
-  .print-only.worksheet { margin-top:3mm; text-align:left; font-size:8.5pt; line-height:1.35 }
+  .result { width:32px }
+  .print-only.worksheet { margin-top:2mm; text-align:left; font-size:8pt; line-height:1.35 }
   .fields { display:flex; gap:5mm; margin-top:2mm; color:var(--ink); font-size:9pt }
   .fields span { display:flex; gap:2mm; flex:3 }
   .fields span:last-child { flex:1 }
@@ -179,7 +173,7 @@ input:focus-visible { outline:none }
       <button id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/></svg>Print map</button>
       <button id="export" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>Export picks <span id="total">0</span></button>
     </div>
-    <div class="print-only"><b>Top view · Hole at upper left</b><br>Flip left to right for the underside. Write your chosen codes below.</div>
+    <div class="print-only"><b>Top view · Ring at upper left · Actual size at 100%</b><br>Each row starts with a shape. The ticks under a swatch give its place in the row. One wide tick is 5.</div>
   </header>
   <div class="tools">
     <div class="flip">
@@ -197,7 +191,10 @@ input:focus-visible { outline:none }
     </form>
   </div>
   <div class="map-scroll">
-    <div class="plate"><div class="board" id="board" role="group" aria-label="Calibration samples"></div></div>
+    <div class="plate" id="plate">
+      <svg id="sheet" aria-hidden="true"><path/></svg>
+      <div id="board" role="group" aria-label="Calibration samples"></div>
+    </div>
   </div>
   <section class="detail" aria-label="Sample details">
     <div class="summary" id="summary" aria-live="polite"></div>
@@ -207,18 +204,18 @@ input:focus-visible { outline:none }
   <div class="legend-head">
     <h2>Test index</h2>
     <p class="hint">Choose one per test. Detail gauges are for measurement only.</p>
-    <p class="print-only">Keep K and global flow fixed. Inspect the indicated face or edge.</p>
+    <p class="print-only">Keep K and global flow fixed. Flip left to right for the underside.</p>
   </div>
   <div class="legend" id="legend"></div>
   <div class="print-only worksheet">
-    <p><b>IT</b> at 0.19 mm spacing. <b>IS</b> and <b>IP</b> at 40 mm/s and 24% when on. <b>BF</b> uses 35 mm/s. <b>BS</b> uses 1.00× flow. <b>IB</b> varies infill. <b>EF</b> is modeled. Arch. chords = Archimedean Chords.</p>
-    <p id="gauges"></p>
+    <p><b>IT</b>: 0.19 mm spacing. <b>IS</b>, <b>IP</b>: 40 mm/s, 24%. <b>BF</b>: 35 mm/s. BF1 has finer strands, not less plastic. <b>BS</b>: 1.00× flow. <b>TS</b>: judge the middle third. <b>IB</b> varies infill. <b>EF</b> is modeled. Arch. chords = Archimedean Chords. <span id="gauges"></span></p>
     <div class="fields"><span>Filament</span><span>Build plate</span><span>Date</span></div>
   </div>
   <p id="storage" role="status"></p>
 </main>
 <script>
 'use strict';
+const plate = /*PLATE*/;
 const samples = /*CATALOG*/;
 const byCode = new Map(samples.map(s => [s.code, s]));
 const families = new Map();
@@ -228,18 +225,23 @@ const $ = id => document.getElementById(id);
 const icons = {
   circle: '<circle cx="8" cy="8" r="7"/>',
   square: '<rect x="1" y="1" width="14" height="14" rx="1"/>',
-  triangle: '<path d="M8 0 16 15H0z"/>',
   diamond: '<path d="M8 0 16 8 8 16 0 8z"/>',
   cross: '<path d="M5 0h6v5h5v6h-5v5H5v-5H0V5h5z"/>',
-  hexagon: '<path d="M4 1h8l4 7-4 7H4L0 8z"/>'
+  'triangle up': '<path d="M8 0 16 15H0z"/>',
+  'triangle down': '<path d="M8 16 0 1h16z"/>',
+  'flat bar': '<path d="M0 5h16v6H0z"/>',
+  'upright bar': '<path d="M5 0h6v16H5z"/>'
 };
-function label(s, text) {
-  const span = document.createElement('span');
-  span.className = 'code';
-  span.innerHTML = '<svg viewBox="0 0 16 16" class="mark" aria-hidden="true">' + icons[s.icon] + '</svg>';
-  span.append(text);
-  return span;
+const middle = s => s.x + s.w/2;
+const shape = icon => '<svg viewBox="0 0 16 16" class="mark" aria-hidden="true">' + icons[icon] + '</svg>';
+// The row shape and the ticks below a swatch, drawn as they look on the print.
+function marking(s) {
+  const wide = s.mark === 5, width = wide ? 25 : 11*s.mark + 3;
+  const ticks = wide ? 'M27 5h17v9H27z' : Array.from({length:s.mark},(_,i) => 'M' + (28 + 11*i) + ' 5h4v9h-4z').join('');
+  return '<svg viewBox="0 0 ' + (23 + width) + ' 16" class="marking" aria-hidden="true">' + icons[s.icon] +
+    '<path d="M23 1h' + width + 'v4H23z' + ticks + '"/></svg>';
 }
+const spoken = s => s.icon + ' row, ' + (s.mark === 5 ? 'one wide tick' : s.mark + (s.mark > 1 ? ' ticks' : ' tick'));
 function el(tag, cls, text) {
   const node = document.createElement(tag);
   node.className = cls;
@@ -259,56 +261,61 @@ try {
 } catch {}
 let selected = samples[0], back = false;
 const cells = new Map(), results = new Map();
-const banks = [0,1,2].map(bank => {
-  const node = el('div','bank');
-  const cols = samples.filter(s => s.bank === bank && s.row === 0).length;
-  node.style.setProperty('--cols',cols);
-  return node;
-});
+$('plate').style.setProperty('--w',plate.w);
+$('plate').style.setProperty('--h',plate.h);
+$('sheet').setAttribute('viewBox','0 0 ' + plate.w + ' ' + plate.h);
+$('sheet').firstChild.setAttribute('d',plate.outline);
 const measure = document.createElement('canvas').getContext('2d');
 measure.font = '100px Arial';
+// Fit each value to its swatch, on two lines if it needs them. Sizes are printed millimeters.
+const fits = new Map();
 for (const s of samples) {
-  const button = el('button','spot ' + s.icon);
-  button.title = s.code + ' · ' + s.title + ' · ' + s.value + ' · ' + s.side;
+  const room = s.w - 1.2, size = (text,most) => Math.min(most,100*room/measure.measureText(text).width);
+  let text = s.value.replace('Archimedean Chords','Arch. chords'), fit = size(text,2.9);
+  if (fit < 2.3) {
+    text = text.includes(' · ') ? text.replace(' · ','\n') : text.replace(' ','\n');
+    fit = Math.min(...text.split('\n').map(line => size(line,2.5)));
+  }
+  s.text = text;
+  fits.set(s.family,Math.min(fit,fits.get(s.family) || 9));
+}
+for (const s of samples) {
+  const button = el('button','spot ' + s.group);
+  button.title = s.code + ' · ' + s.title + ' · ' + s.value + ' · ' + s.side + ' · ' + spoken(s);
   button.setAttribute('aria-label',button.title);
-  button.classList.toggle('upper',s.row === 0);
-  button.innerHTML = '<svg class="tick" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8l4 4 8-9" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>';
-  const short = s.value.replace('Archimedean Chords','Arch. chords');
-  const val = el('span','value',short);
-  // Leave breathing room for the longest labels when the map is printed on A4.
-  val.style.setProperty('--fit',Math.min(20,9300 / measure.measureText(short).width).toFixed(2) + 'cqw');
-  button.append(label(s,s.code), val);
+  button.innerHTML = '<svg class="check" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8l4 4 8-9" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>';
+  const val = el('span','value',s.text);
+  val.style.setProperty('--fit',fits.get(s.family).toFixed(2));
+  button.append(el('span','code',s.code),val);
+  button.style.top = 100*s.y/plate.h + '%';
+  button.style.width = 100*s.w/plate.w + '%';
+  button.style.height = 100*s.h/plate.h + '%';
   button.onclick = () => select(s);
   button.onkeydown = e => {
-    const step = {ArrowLeft:-1,ArrowRight:1,ArrowUp:-13,ArrowDown:13}[e.key];
-    if (!step) return;
+    const dx = {ArrowLeft:-1,ArrowRight:1}[e.key], dy = {ArrowUp:-1,ArrowDown:1}[e.key];
+    if (!dx && !dy) return;
     e.preventDefault();
-    const i = samples.indexOf(s), j = i + (back && Math.abs(step) === 1 ? -step : step);
-    if (samples[j] && (Math.abs(step) === 13 || samples[j].row === s.row)) select(samples[j], true);
+    const next = dx ? samples[samples.indexOf(s) + (back ? -dx : dx)] :
+      samples.filter(t => t.row === s.row + dy).sort((a,b) => Math.abs(middle(a)-middle(s)) - Math.abs(middle(b)-middle(s)))[0];
+    if (next && (dy || next.row === s.row)) select(next, true);
   };
   cells.set(s.code,button);
 }
+$('board').append(...cells.values());
 for (const [family,s] of families) {
-  const item = el('button','item ' + s.icon);
+  const item = el('button','item ' + s.group);
   const result = el('span','result',family === 'DT' ? '—' : '');
-  item.append(label(s,family), el('span','',s.title), el('span','side',s.side),result);
+  const shapes = el('span','shapes');
+  shapes.innerHTML = [...new Set(samples.filter(t => t.family === family).map(t => t.icon))].map(shape).join('');
+  item.append(el('span','code',family),el('span','name',s.title),shapes,el('span','side',s.side),result);
   item.onclick = () => select(byCode.get(chosen.get(family)) || s,true);
   results.set(family,result);
   $('legend').append(item);
 }
 function layout(mirror) {
   document.body.classList.toggle('reverse',mirror);
-  $('board').replaceChildren(...(mirror ? [...banks].reverse() : banks));
-  const list = [...samples].sort((a,b) => a.row-b.row || (mirror ? b.col-a.col : a.col-b.col));
-  for (const [i,bank] of banks.entries()) {
-    const items = list.filter(s => s.bank === i);
-    const first = items[0].col;
-    for (const s of items) {
-      const button = cells.get(s.code);
-      button.classList.toggle('first',s.col === first);
-      bank.append(button);
-    }
-  }
+  for (const s of samples)
+    cells.get(s.code).style.left = 100*(mirror ? plate.w-s.x-s.w : s.x)/plate.w + '%';
 }
 function reveal(button,focus) {
   if (focus) button.focus({preventScroll:true});
@@ -322,7 +329,7 @@ function view(mirror) {
   layout(back);
   $('top').setAttribute('aria-pressed',!back);
   $('back').setAttribute('aria-pressed',back);
-  $('orientation').textContent = back ? 'Hole at upper right. The map is mirrored left to right.' : 'Hole at upper left. Flip left to right for the underside.';
+  $('orientation').textContent = back ? 'Ring at upper right. The map is mirrored left to right.' : 'Ring at upper left. Each row starts with a shape. The ticks under a swatch give its place in the row. One wide tick is 5.';
   reveal(cells.get(selected.code),false);
 }
 function select(s, focus=false) {
@@ -334,8 +341,11 @@ function select(s, focus=false) {
     cell.classList.toggle('current',active);
     cell.setAttribute('aria-pressed',active);
   }
-  $('summary').className = 'summary ' + s.icon;
-  $('summary').replaceChildren(label(s,s.code + ' · ' + s.side),el('div','readout',s.value));
+  $('summary').className = 'summary ' + s.group;
+  const name = el('span','code');
+  name.innerHTML = marking(s);
+  name.append(s.code + ' · ' + s.side);
+  $('summary').replaceChildren(name,el('div','readout',s.value));
   $('setting').textContent = s.key;
   $('note').textContent = s.note;
   $('pick').hidden = s.family === 'DT';
@@ -383,7 +393,7 @@ $('lookup').onsubmit = event => {
   const input = $('search'), code = input.value.trim().toUpperCase();
   const s = byCode.get(code) || families.get(code);
   if (s) { input.value=''; select(s,true); }
-  else { input.setCustomValidity('Enter a printed code such as IT1 or a test such as IT.'); input.reportValidity(); }
+  else { input.setCustomValidity('Enter a code from the map such as IT1 or a test such as IT.'); input.reportValidity(); }
 };
 $('search').oninput = () => $('search').setCustomValidity('');
 $('top').onclick = () => view(false);

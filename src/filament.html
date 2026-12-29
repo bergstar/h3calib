@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H3C filament test</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink:#142c35; --sub:#50646c; --line:#c9d4d4; --paper:#f6f8f6; --accent:#006657;
+  font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  background:var(--paper); color:var(--ink)
+}
+* { box-sizing:border-box }
+body { margin:0 }
+main { max-width:1400px; margin:auto; padding:22px clamp(14px,3vw,48px) 32px }
+h1,h2,p,ol { margin:0 }
+h1 { font-size:clamp(23px,2.2vw,32px); letter-spacing:-.04em; line-height:1.1 }
+h2 { font-size:17px; letter-spacing:-.02em }
+button { color:inherit; font:inherit; cursor:pointer }
+button:focus-visible { outline:3px solid #d66e14; outline-offset:2px; z-index:2 }
+header,.actions { display:flex; align-items:center; justify-content:space-between; gap:12px }
+.specs { color:var(--sub); font-size:13px; margin-top:4px }
+.actions button { background:white; border:1px solid var(--line); border-radius:7px; font-weight:600; font-size:14px; padding:8px 14px }
+.actions button:hover { border-color:var(--ink) }
+.print-it { margin:18px 0 6px; padding:14px 18px; background:white; border:1px solid var(--line); border-radius:10px }
+.print-it ol { margin-top:6px; padding-left:20px; columns:2; column-gap:40px }
+.print-it li { break-inside:avoid; margin-bottom:5px; font-size:14px }
+.temperature { --color:#92420b; --tint:#fdf1e5 }
+.flow { --color:#1859a4; --tint:#edf4fd }
+.ratio { --color:#6643a0; --tint:#f5f0fc }
+.save { --color:#006657 }
+.map-scroll { overflow-x:auto; padding:10px 3px 4px }
+/* The map is a scale drawing. --mm is one printed millimeter. */
+.plate { --mm:calc(100cqw/var(--w)); position:relative; container-type:inline-size; aspect-ratio:var(--w)/var(--h); min-width:940px }
+.plate>svg { position:absolute; inset:0; width:100%; height:100%; fill:#587471 }
+#spans { fill:#9fb3af }
+.head,.cell { position:absolute; left:calc(var(--x)*var(--mm)); top:calc(var(--y)*var(--mm)); width:calc(var(--cw)*var(--mm)); height:calc(var(--ch)*var(--mm)) }
+.head { display:flex; align-items:center; gap:calc(1.6*var(--mm)); color:var(--color); font-size:calc(3.6*var(--mm)); font-weight:700; letter-spacing:-.01em; white-space:nowrap }
+.number { display:inline-grid; place-items:center; flex:none; width:1.55em; height:1.55em; border-radius:50%; background:var(--color); color:white; font-size:.85em; letter-spacing:0 }
+.cell {
+  display:flex; flex-direction:column; align-items:center; justify-content:center; padding:0; border-radius:calc(.8*var(--mm));
+  background:var(--tint); color:var(--ink); border:1px solid color-mix(in srgb,var(--color) 45%,white); font-variant-numeric:tabular-nums
+}
+.cell b { font-size:calc(3.5*var(--mm)); line-height:1.15 }
+.cell small { font-size:calc(2.5*var(--mm)); line-height:1.25; color:var(--color) }
+/* The comb and the bridge stay visible. The label fills the clear space behind the bridge. */
+.cell.temperature { background:transparent; border-color:transparent; align-items:flex-end; justify-content:flex-start }
+.cell.temperature b { width:calc(22*var(--mm)); font-size:calc(4.1*var(--mm)); line-height:1.35; color:var(--color); text-align:center }
+.cell:hover { box-shadow:0 0 0 1px var(--color) }
+.cell.off { background:#d5dddc; border-color:#d5dddc }
+.cell.off b,.cell.off small { color:#4d6067 }
+.cell[aria-pressed=true] { background:var(--color); border-color:var(--color); color:white }
+.cell[aria-pressed=true] small { color:white }
+.cell.temperature[aria-pressed=true] { background:color-mix(in srgb,var(--color) 14%,transparent); border-color:var(--color) }
+.steps { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:14px; margin-top:14px }
+.step { display:flex; flex-direction:column; gap:7px; padding:14px 16px; background:white; border:1px solid var(--line); border-top:4px solid var(--color); border-radius:10px; font-size:14px }
+.step h2 { display:flex; align-items:center; gap:8px; color:var(--color) }
+.step p { color:#344951 }
+.result { margin-top:auto; padding-top:8px; border-top:1px solid var(--line); color:var(--sub); font-size:13px }
+.result strong { display:block; min-height:1.3em; color:var(--ink); font-size:21px; line-height:1.3; letter-spacing:-.02em }
+.result strong:empty::before { content:"–"; color:#adc0bd }
+#storage { margin-top:14px; color:var(--sub); font-size:13px }
+.print-only { display:none }
+@media (max-width:1100px) { .steps { grid-template-columns:repeat(2,minmax(0,1fr)) } }
+@media (max-width:700px) {
+  header { flex-wrap:wrap }
+  .print-it ol { columns:1 }
+  .steps { grid-template-columns:1fr }
+}
+@page { size:A4 landscape; margin:6.5mm 7mm }
+@media print {
+  :root { --paper:white; background:white; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  main { max-width:none; padding:0 }
+  .actions,.print-it,#storage { display:none }
+  .print-only { display:block; color:var(--sub); font-size:9pt; text-align:right }
+  h1 { font-size:18pt }
+  .specs { margin-top:1px; font-size:9pt }
+  header { height:12mm; align-items:flex-start }
+  .map-scroll { overflow:visible; padding:0 }
+  /* Actual size, so the print can lie next to its map. */
+  .plate { min-width:0; width:calc(var(--w)*1mm); margin:auto }
+  .steps { grid-template-columns:repeat(4,minmax(0,1fr)); gap:4mm; margin-top:3mm }
+  .step { padding:2.5mm 3mm; gap:1.5mm; border-radius:2mm; font-size:9pt; line-height:1.36 }
+  .step h2 { font-size:11pt }
+  .result { font-size:9pt; padding-top:1.5mm }
+  .result strong { font-size:13pt; min-height:8mm }
+  .result strong:empty { display:flex; align-items:flex-end; gap:2mm }
+  .result strong:empty::before { content:""; flex:1; border-bottom:1px solid #849895 }
+  .result strong:empty::after { content:attr(data-unit); font-size:9pt; font-weight:400; line-height:1; letter-spacing:0 }
+  .fields { display:flex; gap:6mm; margin-top:4mm; color:var(--ink); text-align:left }
+  .fields span { display:flex; gap:2mm; flex:2 }
+  .fields span:first-child { flex:4 }
+  .fields span::after { content:""; flex:1; border-bottom:1px solid #849895 }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div>
+      <h1>H3C filament test</h1>
+      <p class="specs">PLA from any brand &nbsp;·&nbsp; standard 0.4 mm nozzle &nbsp;·&nbsp; print this before the calibration sheet</p>
+    </div>
+    <div class="actions">
+      <button id="reset">Start over</button>
+      <button id="print">Print worksheet</button>
+    </div>
+    <div class="print-only"><b>Top view · Ring at upper left · Actual size at 100%</b><br>Each row starts with a shape. The ticks under a patch give its place in the row. One wide tick is 5.</div>
+  </header>
+  <section class="print-it">
+    <h2>Before you print</h2>
+    <ol>
+      <li>Open <b>H3C-filament.3mf</b> from your disk as a project. Keep its filament setting, Generic PLA, and only assign your spool to it. Another preset, or a sync from the AMS, brings its own flow limit back.</li>
+      <li>Slice it and check two views in the preview. <b>Temperature</b> shows 240&nbsp;°C from layer 3, then 10&nbsp;°C less every two layers. <b>Flow</b> reaches about 27.5 mm³/s. If it is lower, the preset was swapped.</li>
+      <li>When you send it, turn on bed leveling and flow dynamics calibration.</li>
+      <li>Stay near the printer. At layer 3 its screen should show the nozzle heating to 240&nbsp;°C. If it stays at 220&nbsp;°C, stop, because all rows would be alike. The fastest patches are meant to fail, so clicking there is normal. If the printer stops with a clog or extruder message, that patch is too fast. Finished rows still count. For a full sheet, set the project’s Max volumetric speed to the last flow that worked and print again.</li>
+    </ol>
+  </section>
+  <div class="map-scroll">
+    <div class="plate" id="plate"><svg id="sheet" aria-hidden="true"><path id="outline"/><path id="spans"/></svg></div>
+  </div>
+  <div class="steps">
+    <section class="step temperature">
+      <h2><span class="number">1</span>Temperature</h2>
+      <p>Compare all five rows: the combs, and the bridges from both sides. Choose the row with the fewest hairs and the flattest bridge. If two look alike, take the hotter one, because its layers bond better. Hairs in every row usually mean damp filament.</p>
+      <p class="result">Nozzle temperature<strong id="temperature" data-unit="°C"></strong></p>
+    </section>
+    <section class="step flow">
+      <h2><span class="number">2</span>Maximum flow</h2>
+      <p>Stay in that row and go right. Stop at the first patch with gaps between its lines or a rough, thin surface. Turning from shiny to dull is fine. Take the patch before it and enter its small number, which is 10% lower to be safe.</p>
+      <p class="result">Max volumetric speed<strong id="flow" data-unit="mm³/s"></strong></p>
+    </section>
+    <section class="step ratio">
+      <h2><span class="number">3</span>Flow ratio</h2>
+      <p>In the bottom row, choose the smoothest tile. Judge it halfway between the edge and the center. Too little plastic leaves gaps between the lines. Too much leaves ridges you can feel.</p>
+      <p class="result">Flow ratio<strong id="ratio" data-unit=""></strong></p>
+    </section>
+    <section class="step save">
+      <h2><span class="number">4</span>Save it in Studio</h2>
+      <p>Start a new project, choose Generic PLA and open its settings. Enter the three numbers. The temperature goes in both Initial layer and Other layers. Save it under your filament’s name.</p>
+      <p>Then print the calibration sheet with it. If your limit is below 19 mm³/s, its fastest swatches (SS4, then TS4 and SS3) run at your limit instead of their label.</p>
+    </section>
+  </div>
+  <div class="print-only fields"><span>Filament</span><span>Build plate</span><span>Date</span></div>
+  <p id="storage" role="status"></p>
+</main>
+<script>
+'use strict';
+const plate = /*PLATE*/;
+const cells = /*CELLS*/;
+const $ = id => document.getElementById(id);
+const place = (node,c) => { for (const [k,v] of [['x',c.x],['y',c.y],['cw',c.w],['ch',c.h]]) node.style.setProperty('--' + k,v); };
+function el(tag,cls,text) {
+  const node = document.createElement(tag);
+  node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+}
+const storageKey = 'h3c.filament';
+let picks = {}, persistent = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey)) || {};
+  for (const kind of ['temperature','flow','ratio'])
+    if (cells.some(c => c.kind === kind && c.value === saved[kind])) picks[kind] = saved[kind];
+  if (!picks.temperature) delete picks.flow;
+  localStorage.setItem(storageKey,JSON.stringify(picks));
+  persistent = true;
+} catch {}
+$('plate').style.setProperty('--w',plate.w);
+$('plate').style.setProperty('--h',plate.h);
+$('sheet').setAttribute('viewBox','0 0 ' + plate.w + ' ' + plate.h);
+$('outline').setAttribute('d',plate.outline);
+$('spans').setAttribute('d',plate.spans);
+plate.heads.forEach((h,i) => {
+  const head = el('div','head ' + h.kind);
+  head.append(el('span','number',String(i + 1)),h.text);
+  place(head,h);
+  $('plate').append(head);
+});
+const buttons = cells.map(c => {
+  const button = el('button','cell ' + c.kind);
+  button.append(el('b','',c.label));
+  if (c.enter) button.append(el('small','','enter ' + c.enter));
+  button.setAttribute('aria-label',(c.kind === 'flow' ? c.temperature + ' °C, ' : c.kind === 'ratio' ? 'Flow ratio ' : '') + c.label +
+    (c.kind === 'temperature' ? ' row' : '') + ', ' + c.icon + (c.mark ? ' row, sample ' + c.mark : ''));
+  place(button,c);
+  button.onclick = () => pick(c);
+  $('plate').append(button);
+  return button;
+});
+const isPicked = c => picks[c.kind] === c.value && (c.kind !== 'flow' || picks.temperature === c.temperature);
+function pick(c) {
+  const again = isPicked(c);
+  if (c.kind !== 'ratio' && picks.temperature !== c.temperature) delete picks.flow;
+  if (again) delete picks[c.kind];
+  else picks[c.kind] = c.value;
+  if (c.kind === 'flow') picks.temperature = c.temperature;
+  if (!picks.temperature) delete picks.flow;
+  show();
+}
+function show() {
+  cells.forEach((c,i) => {
+    buttons[i].setAttribute('aria-pressed',isPicked(c));
+    buttons[i].classList.toggle('off',c.kind === 'flow' && !!picks.temperature && picks.temperature !== c.temperature);
+  });
+  for (const kind of ['temperature','flow','ratio']) {
+    const c = cells.find(isPickedOf(kind));
+    $(kind).textContent = !c ? '' : kind === 'flow' ? c.enter + ' mm³/s' : c.label;
+  }
+  try { localStorage.setItem(storageKey,JSON.stringify(picks)); }
+  catch { persistent = false; }
+  $('storage').textContent = 'Click the map to note your choices. ' +
+    (persistent ? 'They stay in this browser until you start over.' : 'They are kept in this tab only.');
+}
+function isPickedOf(kind) { return c => c.kind === kind && isPicked(c); }
+$('reset').onclick = () => { picks = {}; show(); };
+$('print').onclick = () => window.print();
+show();
+</script>
+</body>
+</html>

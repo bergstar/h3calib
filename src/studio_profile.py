@@ -18,7 +18,7 @@ def _resolve(folder: Path, name: str) -> dict:
     return values
 
 
-def studio_defaults(studio: Path, profiles: Path) -> dict:
+def studio_defaults(studio: Path, profiles: Path, filament: str) -> dict:
     """Use the Studio executable and its Resources/profiles/BBL directory."""
     with tempfile.TemporaryDirectory() as tmp:
         work = Path(tmp).resolve()
@@ -26,7 +26,7 @@ def studio_defaults(studio: Path, profiles: Path) -> dict:
         for kind, name, key in (
             ("machine", "Bambu Lab H3C 0.4 nozzle", "printer_settings_id"),
             ("process", "0.20mm Standard @BBL H3C", "print_settings_id"),
-            ("filament", "Bambu PLA Matte @BBL H3C", "filament_settings_id"),
+            ("filament", filament, "filament_settings_id"),
         ):
             values = _resolve(profiles / kind, name)
             values[key] = [name] if kind == "filament" else name

@@ -1,0 +1,510 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>H3C calibration V2</title>
+<style>
+:root {
+  color-scheme: light;
+  --ink:#142c35; --sub:#50646c; --line:#c9d4d4; --paper:#f6f8f6; --accent:#006657;
+  font:15px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+  background:var(--paper); color:var(--ink)
+}
+* { box-sizing:border-box }
+body { margin:0 }
+main { max-width:1540px; margin:auto; padding:22px clamp(14px,3vw,48px) 32px }
+h1,h2,p,ol { margin:0 }
+h1 { font-size:clamp(23px,2.2vw,32px); letter-spacing:-.04em; line-height:1.1 }
+h2 { font-size:17px; letter-spacing:-.02em }
+button,input,select { color:inherit; font:inherit }
+button { cursor:pointer; background:white; border:1px solid var(--line); border-radius:7px; font-weight:600; padding:8px 14px }
+button:disabled { cursor:default; opacity:.56 }
+button:focus-visible,input:focus-visible,select:focus-visible { outline:3px solid #d66e14; outline-offset:2px; z-index:2 }
+button:hover:not(:disabled) { border-color:var(--ink) }
+.actions svg,.input svg { width:17px; height:17px; vertical-align:middle }
+header,.actions,.tools,.flip,.selector,.detail,.summary,.readout,.slots { display:flex; align-items:center; gap:12px }
+header,.tools { justify-content:space-between }
+.specs { color:var(--sub); font-size:13px; margin-top:4px }
+.actions button { display:flex; align-items:center; justify-content:center; gap:8px; min-height:38px; font-size:14px }
+.primary { background:var(--accent); color:white; border-color:var(--accent) }
+.primary:hover:not(:disabled) { background:#004d43 }
+.tools { margin:18px 0 13px }
+.flip { gap:14px }
+.selector { background:#e3e9e7; gap:0; border-radius:8px; padding:3px }
+.selector button { font-size:14px; border:0; background:transparent; border-radius:5px; padding:6px 15px }
+.selector button:hover { color:var(--accent) }
+.selector [aria-pressed=true],.selector [aria-pressed=true]:hover { background:var(--ink); color:white }
+.hint { color:var(--sub); font-size:13px }
+.input { display:flex; align-items:center; gap:7px; border:1px solid var(--line); border-radius:7px; padding:7px 10px; background:white; color:var(--sub) }
+.input input { border:0; padding:0; width:110px; font-size:14px; color:var(--ink); background:transparent }
+.input input:focus-visible { outline:none }
+.input:focus-within { outline:2px solid var(--accent); outline-offset:1px }
+.map-scroll { overflow:auto; padding:3px 3px 4px }
+/* The map is a scale drawing. --mm is one printed millimeter. */
+.plate { --mm:calc(100cqw/var(--w)); position:relative; container-type:inline-size; aspect-ratio:var(--w)/var(--h); min-width:1120px }
+.plate>svg { position:absolute; inset:0; width:100%; height:100%; fill:#587471 }
+.reverse .plate>svg { transform:scaleX(-1) }
+.ironing { --color:#1859a4; --tint:#edf4fd }
+.top { --color:#076858; --tint:#e9f6f2 }
+.solid { --color:#6643a0; --tint:#f5f0fc }
+.bed { --color:#993961; --tint:#fff0f4 }
+.bridge { --color:#92420b; --tint:#fdf1e5 }
+.same { --color:#3b4d5d; --tint:#dfe6ec }
+#gauge { fill:var(--tint); stroke:var(--color); stroke-width:.15 }
+.spot {
+  position:absolute; display:flex; flex-direction:column; align-items:center; justify-content:center;
+  background:var(--tint); color:var(--ink); border:1px solid color-mix(in srgb,var(--color) 45%,white);
+  padding:0; border-radius:calc(.8*var(--mm)) calc(.8*var(--mm)) 0 0
+}
+.spot .code { font-size:calc(var(--name)*var(--mm)); line-height:1.2 }
+.spot.tall { writing-mode:vertical-rl; flex-direction:row; gap:calc(2*var(--mm)); border-radius:0 }
+.spot.through { background:none; border-color:transparent; justify-content:flex-start; flex-direction:row; align-items:flex-start; gap:calc(1.5*var(--mm)); padding:calc(.4*var(--mm)) calc(1.5*var(--mm)) }
+.code { display:inline-flex; align-items:center; gap:7px; color:var(--color); font-size:14px; font-weight:700; font-variant-numeric:tabular-nums }
+.mark { width:11px; height:11px; flex:none; fill:currentColor }
+.marking { height:17px; flex:none; fill:currentColor }
+.shapes { display:flex; gap:4px; color:var(--color) }
+.value { font:500 calc(var(--fit)*var(--mm))/1.15 Arial,sans-serif; font-variant-numeric:tabular-nums; white-space:pre; letter-spacing:-.012em }
+.through .value { line-height:1.4 }
+.check { display:none }
+.picked { box-shadow:inset 0 0 0 1.5px var(--color) }
+.picked .check { display:block; position:absolute; top:3%; right:2%; width:calc(2.6*var(--mm)); height:calc(2.6*var(--mm)); color:var(--color) }
+.spot.current { background:var(--color); color:white; border-color:var(--color); box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--color) }
+.current .code,.current .check { color:white }
+.spot.through.current { background:none; color:var(--ink) }
+.through.current .code { color:var(--color) }
+.spot:hover { box-shadow:0 0 0 1px var(--color) }
+/* The details stay in view while the map scrolls. */
+.detail {
+  position:sticky; bottom:10px; z-index:3; margin:12px 0 24px; padding:14px 18px; gap:22px;
+  border:1px solid var(--line); border-radius:10px; background:white; box-shadow:0 6px 22px #142c3526
+}
+.summary { min-width:205px; flex-direction:column; align-items:flex-start; gap:4px }
+.summary .code { font-size:17px }
+.readout { font-size:21px; font-weight:700; line-height:1.15; letter-spacing:-.02em }
+#observation { flex:1 }
+#observation h2 { font-size:16px; margin-bottom:3px }
+#note { color:#344951; font-size:14px; max-width:92ch }
+.controls { display:flex; flex-direction:column; gap:7px; width:178px }
+.controls button { width:100% }
+.controls label { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:13px; color:var(--sub) }
+.controls select,.slots input { border:1px solid var(--line); border-radius:6px; background:white; padding:5px 6px; font-size:13px; color:var(--ink) }
+.controls select { width:122px }
+.slots { flex-direction:column; align-items:stretch; gap:5px }
+.slots input { width:62px }
+#pick[aria-pressed=true] { color:var(--accent); border-color:var(--accent); background:white }
+[hidden] { display:none!important }
+.legend { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:2px 34px; margin-top:8px }
+.item { display:flex; gap:8px; align-items:center; background:transparent; border:1px solid transparent; border-bottom:1px solid var(--line); border-radius:3px; padding:6px 4px; font-size:14px; font-weight:500; text-align:left }
+.item>* { flex:none; white-space:nowrap }
+.item .code { width:66px; font-size:13px }
+.item .name { flex:1; overflow:hidden; text-overflow:ellipsis }
+.side { width:66px; color:var(--sub); font-size:12px }
+.result { font-size:13px; font-weight:700; width:60px; color:var(--accent) }
+.result:empty { height:1em; border-bottom:1px dashed #adc0bd }
+.verdict { font-size:12px; width:84px; color:var(--sub) }
+.verdict:empty { height:1em; border-bottom:1px dashed #adc0bd }
+.none { visibility:hidden }
+#storage { margin:12px 0 0; font-size:13px; color:var(--sub) }
+.notes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:22px; margin-top:26px; font-size:14px }
+.notes ol { padding-left:19px; margin-top:6px }
+.notes li { margin-bottom:5px }
+.print-only,.mobile-only { display:none }
+@media screen and (max-width:1190px) {
+  .mobile-only { display:inline }
+}
+@media screen and (max-width:860px) {
+  main { padding-top:14px }
+  header { flex-wrap:wrap }
+  .legend,.notes { grid-template-columns:minmax(0,1fr) }
+  .flip { display:contents }
+  .hint { order:1; flex:1 0 100% }
+  .tools { flex-wrap:wrap; gap:7px; margin-top:12px }
+  .detail { flex-wrap:wrap; padding:11px 12px; gap:9px; justify-content:space-between; max-height:52vh; overflow:auto }
+  .summary { min-width:0; max-width:50% }
+  .readout { font-size:18px }
+  #observation { flex-basis:100%; order:2 }
+  .actions { width:100%; gap:7px }
+  .actions button { flex:1; padding:6px }
+  .input input { font-size:16px }
+  .item { gap:6px }
+  .item .side,.item .shapes { display:none }
+  .item .name { white-space:normal; line-height:1.2 }
+  .item .result { width:54px }
+  .item .verdict { width:74px }
+}
+@page { size:A4 landscape; margin:6.5mm 7mm }
+@media print {
+  :root { --paper:white; background:white; print-color-adjust:exact; -webkit-print-color-adjust:exact }
+  main { max-width:none; width:100%; margin:0; padding:0 }
+  .tools,.actions,.detail,.mobile-only,#storage { display:none }
+  .print-only { display:block; font-size:9pt; color:var(--sub); text-align:right }
+  h1 { font-size:18pt }
+  .specs { margin-top:1px; font-size:9pt }
+  header { flex-wrap:nowrap; height:12.5mm; align-items:flex-start }
+  .map-scroll { overflow:visible; padding:0; break-after:page }
+  /* 87% fits A4. Printing the page at 115% on A3 gives the actual size. */
+  .plate { min-width:0; width:calc(var(--w)*.87mm); margin:auto }
+  .spot,.spot.current { color:var(--ink); background:var(--tint); border:1px solid color-mix(in srgb,var(--color) 45%,white); box-shadow:none }
+  .spot.through,.spot.through.current { background:none; border-color:transparent }
+  .current .code,.current .check { color:var(--color) }
+  .legend { grid-template-columns:1fr 1fr; gap:0 9mm; margin-top:1mm }
+  .item { height:8mm; font-size:9.5pt; padding:0 2px; gap:5px }
+  .item .code,.result { font-size:9pt }
+  .side,.verdict { font-size:8.5pt }
+  .result { width:16mm }
+  .verdict { width:24mm }
+  .notes { grid-template-columns:.8fr 1.1fr 1.1fr; margin-top:5mm; gap:7mm; font-size:8.5pt; line-height:1.35 }
+  .notes h2 { font-size:11pt }
+  .notes li { margin-bottom:1mm }
+  .fields { display:flex; gap:6mm; margin-top:4mm; color:var(--ink) }
+  .fields span { display:flex; gap:2mm; flex:3 }
+  .fields span:last-child { flex:1 }
+  .fields span::after { content:""; border-bottom:1px solid #849895; flex:1 }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div><h1>H3C calibration V2</h1><p class="specs">0.4 mm nozzle &nbsp;·&nbsp; 0.20 mm layers &nbsp;·&nbsp; <span id="count"></span> swatches</p></div>
+    <div class="actions">
+      <button id="print"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 9V3h12v6M6 17H3V9h18v8h-3M6 14h12v7H6z"/></svg>Print map</button>
+      <button id="export" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M3 15v5h18v-5"/></svg>Export picks <span id="total">0</span></button>
+    </div>
+    <div class="print-only"><b>Top view · Diamond hole at upper left · Actual size on A3 at 115%</b><br>A shape starts each row. The marks under a swatch give its place in the row. A wide mark is 5. A triangle marks the identical swatches.</div>
+  </header>
+  <div class="tools">
+    <div class="flip">
+      <div class="selector" role="group" aria-label="Viewing side">
+        <button id="front" aria-pressed="true">Top</button>
+        <button id="back" aria-pressed="false">Underside</button>
+      </div>
+      <p class="hint"><span id="orientation"></span> <span class="mobile-only">Scroll sideways for more.</span></p>
+    </div>
+    <form id="lookup" role="search">
+      <label class="input">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+        <input id="search" type="search" autocomplete="off" maxlength="8" placeholder="Find code" aria-label="Find a code such as TF12">
+      </label>
+    </form>
+  </div>
+  <div class="map-scroll">
+    <div class="plate" id="plate">
+      <svg id="sheet" aria-hidden="true"><path id="frame"/><path id="gauge" class="bed"/></svg>
+      <div id="board" role="group" aria-label="Calibration swatches"></div>
+    </div>
+  </div>
+  <section class="detail" aria-label="Swatch details">
+    <div class="summary" id="summary" aria-live="polite"></div>
+    <div id="observation"><h2 id="setting"></h2><p id="note"></p></div>
+    <div class="controls" id="controls">
+      <button class="primary" id="pick"></button>
+      <div class="slots" id="slots">
+        <label>Upper slot, hole <input id="upper" type="number" min="1" max="7" step="0.5" inputmode="decimal"></label>
+        <label>Lower slot, hole <input id="lower" type="number" min="1" max="7" step="0.5" inputmode="decimal"></label>
+      </div>
+      <label>Verdict <select id="verdict">
+        <option value="">Not judged</option><option>Clear winner</option><option>Equivalent</option><option>Inconclusive</option><option>Outside range</option>
+      </select></label>
+    </div>
+  </section>
+  <h2>Test index</h2>
+  <div class="legend" id="legend"></div>
+  <p id="storage" role="status"></p>
+  <div class="notes">
+    <section><h2>Print it</h2><ol>
+      <li>Open <b>H3C-V2.3mf</b> as a project in Bambu Studio. Choose your filament and plate. Leave the parts and their settings as they are.</li>
+      <li>Calibrate flow dynamics and the filament’s flow ratio first. If its maximum flow is below 23 mm³/s, the fastest SS and TS swatches print slower than their labels. The Speed view in Studio’s preview shows what you really get.</li>
+      <li>Let the plate cool before you lift the sheet. Lift it evenly, because the frame is only 0.8 mm thick.</li>
+    </ol></section>
+    <section><h2>Judge it</h2><ol>
+      <li>Start with C1 to C9. They have the same settings, so they show how much the print varies by itself.</li>
+      <li>Use a low light from one side, then from the other. Pick one swatch per line in the index.</li>
+      <li>Give each test a verdict. <b>Clear winner</b>: one is visibly best. <b>Equivalent</b>: several are equally good, so take the one closest to your current setting. <b>Inconclusive</b>: the swatches differ less than C1 to C9 do, or two rows of the same test disagree. <b>Outside range</b>: the best one is the first or last in its row, so the ideal value may lie further out.</li>
+    </ol></section>
+    <section><h2>Photograph it</h2><ol>
+      <li>Hang the sheet by its corner holes, with matte black card 2 to 3 cm behind it. Use light card for dark filament.</li>
+      <li>Put the camera on a tripod about 1 m away, level with the middle. Use an 85 to 105 mm lens at ISO 100 to 200.</li>
+      <li>Take one half at a time, upright. Shine one lamp almost flat along the wall from the left, then from the right. Move only the lamp between those two shots.</li>
+      <li>Hang the sheet upside down and repeat. What moves with a swatch comes from the print. What stays in place comes from the light or the lens.</li>
+      <li>Turn it over for the first layer. Then take the light gauge against a bright window, and the bridges from low in front of the top edge.</li>
+    </ol></section>
+  </div>
+  <div class="print-only fields"><span>Filament</span><span>Build plate</span><span>Date</span></div>
+</main>
+<script>
+'use strict';
+const plate = /*PLATE*/;
+const swatches = /*SWATCHES*/;
+// The parts of a test are judged one by one. The number is the last swatch in each part.
+const tests = {
+  C: {name:'Identical swatches', side:'Both', group:'same', setting:'The same settings nine times', reference:true,
+    note:'Look at these first. They are spread over the sheet, so any difference between them comes from the print or the light, not from a setting. If the swatches of a test differ less than these nine do, call that test inconclusive.'},
+  EF: {name:'Elephant foot, light gauge', side:'Backlit', group:'bed', setting:'Elephant foot compensation',
+    note:'Hold the sheet against a bright light with the diamond hole at the upper left. Both slots get narrower to the right. Find where the light stops in each one and count the small holes up to that point. The wide hole is number 5, and half steps are fine. If light shines through the whole slot, enter 7. The first layer alone closes the upper slot. The layers above it close the lower one. The difference between them is the compensation.'},
+  EX: {name:'Elephant foot, by touch', side:'Side', group:'bed', setting:'First layer set back per side',
+    note:'Run a fingernail down the sides toward the plate side. Choose the smallest value without a lip. The result should agree with the light gauge.'},
+  FL: {name:'First layer', side:'Underside', group:'bed', setting:'Initial layer flow ratio', parts:{back:7,middle:14,front:21},
+    note:'Look at the plate side. Too little plastic leaves open grooves between the lines. Too much leaves ridges or a rough surface. The three rows come from the back, the middle and the front of the plate. If they need different values, check the bed leveling before you change the flow.'},
+  TF: {name:'Top width × flow', side:'Top', group:'top', setting:'Top surface line width × Top surface flow ratio',
+    note:'Each row has one line width, and each step to the right adds 5% plastic. Look at the middle of the swatch. Too little leaves dark gaps between the lines. Too much leaves raised ridges. Choose the swatch where the gaps have just closed.'},
+  TW: {name:'Top width at 45°', side:'Top', group:'top', setting:'Top surface line width',
+    note:'The same five widths at 1.00× flow, with the lines at 45°. Compare each one with the second swatch in its row, which has the same settings and vertical lines. If both look equally closed, you can trust what the light shows you.'},
+  ML: {name:'Line ends', side:'Top', group:'top', setting:'Monotonic line travel extend', parts:{'upper row':8,'lower row':16},
+    note:'Look at the upper edge, where the lines end below the straight bar. Too little leaves pinholes along the wall. Too much pushes up a rim or a bumpy edge, which the bar makes easier to see. Choose the lowest value without pinholes. The lower row repeats the same values in reverse order.'},
+  TP: {name:'Top pattern', side:'Top', group:'top', setting:'Top surface pattern',
+    note:'Compare the finish with light from several directions. Look for pinholes at the walls, marks where lines turn, and uneven shine. Monotonic line is Studio’s standard and matches the identical swatches.'},
+  TS: {name:'Top speed', side:'Top', group:'top', setting:'Top surface speed', parts:{'0.36 mm lines':3,'0.42 mm lines':6},
+    note:'Judge the middle of the strip. The nozzle is still speeding up and slowing down near the ends. Choose the fastest strip that looks as even as the slowest one.'},
+  RF: {name:'Roof', side:'Top', group:'top', setting:'Top shell layers', parts:{'5% infill':4,'10% infill':8,'15% infill':12},
+    note:'The first swatch in the row stays open to show the infill. The next four cover the same infill with 1, 2, 3 and 5 layers. Choose the thinnest roof that hides it completely, with no dips and no open lines.'},
+  SS: {name:'Solid infill speed', side:'Top', group:'solid', setting:'Internal solid infill speed',
+    note:'This is bare solid infill, the layer that normally lies hidden under a top surface. Choose the fastest one without gaps, scars or rough turns. The lines are short, so the 300 mm/s swatch averages about 240.'},
+  OL: {name:'Wall overlap', side:'Top', group:'solid', setting:'Infill/Wall overlap', parts:{'left row':10,'right row':20},
+    note:'Bare solid infill with lines that run sideways. Look at the left and right edges, where the lines meet the wall. Too little leaves a dark gap or pinholes. Too much pushes up a ridge. Choose the lowest value that closes the joint. The right row repeats the same values in reverse order.'},
+  IR: {name:'Ironing', side:'Top', group:'ironing', setting:'Ironing speed · Ironing line spacing',
+    note:'The first four have 0.19 mm between passes and the last four 0.27 mm, which takes about 30% less time. All use 24% flow. Choose the fastest one with an even shine and no visible passes.'},
+  BR: {name:'Bridges', side:'Underside', group:'bridge', setting:'Bridge flow · Bridge speed',
+    note:'Look at the underside, and through the openings along the top edge. Choose the fastest one with straight, closed strands that do not sag or tear at the ends. Below 1.00× Studio lays thinner strands closer together. It also uses the bridge speed for the first roof layer over infill, so a slow setting slows down ordinary roofs too.'}
+};
+const $ = id => document.getElementById(id);
+const byCode = new Map(swatches.map(s => [s.code,s]));
+const number = s => +s.code.slice(s.test.length);
+const groups = [];
+for (const [id,test] of Object.entries(tests)) {
+  let from = 1;
+  for (const [part,to] of Object.entries(test.parts || {'':Infinity})) {
+    const members = swatches.filter(s => s.test === id && number(s) <= to && !s.of);
+    const g = {...test, id:id + (part && from), name:test.name + (part && ', ' + part), members};
+    for (const s of members) s.of = g;
+    groups.push(g);
+    from = to + 1;
+  }
+}
+// The open infill samples belong to the roofs beside them.
+const roofs = groups.filter(g => g.id.startsWith('RF'));
+swatches.filter(s => s.test === 'RX').forEach((s,i) => { s.of = roofs[i]; s.reference = true; });
+
+const el = (tag,cls,text) => {
+  const node = document.createElement(tag);
+  node.className = cls;
+  if (text) node.textContent = text;
+  return node;
+};
+const shape = icon => '<svg viewBox="-1.8 -1.8 3.6 3.6" class="mark" aria-hidden="true"><path d="' + plate.icons[icon] + '"/></svg>';
+// The row shape and the marks below a swatch, drawn from the model as they look on the print.
+function marking(s) {
+  if (!s.number) return '';
+  const start = s.icon ? 5 : 0, width = s.wide + 2;
+  return '<svg viewBox="0 0 ' + (start + width) + ' 4.2" class="marking" aria-hidden="true">' +
+    (s.icon ? '<path transform="translate(1.8 2.1)" d="' + plate.icons[s.icon] + '"/>' : '') +
+    '<path d="M' + start + ' .4h' + width + 'v1h' + -width + 'z"/><path transform="translate(' + (start + width/2) + ' 1.4)" d="' + s.number + '"/></svg>';
+}
+function spoken(s) {
+  if (!s.number) return '';
+  if (!s.icon) return ' · triangle';
+  const small = s.mark % 5, wide = Math.floor(s.mark/5);
+  return ' · ' + s.icon + ' row, ' + [wide && (wide > 1 ? 'one large mark' : 'one wide mark'), small && small + (wide ? ' small' : small > 1 ? ' marks' : ' mark')].filter(Boolean).join(' and ');
+}
+
+const storageKey = 'h3c.v2.picks', verdicts = [...$('verdict').options].map(o => o.value);
+let state = {picks:{},verdicts:{},slots:{}}, persistent = false;
+try {
+  const saved = JSON.parse(localStorage.getItem(storageKey) || '{}');
+  for (const g of groups) {
+    const s = byCode.get(saved.picks?.[g.id]);
+    if (s && s.of === g && !s.reference) state.picks[g.id] = s.code;
+    if (verdicts.includes(saved.verdicts?.[g.id])) state.verdicts[g.id] = saved.verdicts[g.id];
+  }
+  for (const k of ['upper','lower']) if (saved.slots?.[k] >= 1 && saved.slots[k] <= 7) state.slots[k] = +saved.slots[k];
+  localStorage.setItem(storageKey,JSON.stringify(state));
+  persistent = true;
+} catch {}
+function save() {
+  try { localStorage.setItem(storageKey,JSON.stringify(state)); }
+  catch { persistent = false; }
+  refresh();
+}
+// Each hole is 0.05 mm of growth per side. The first layer's share is the difference between the slots.
+function compensation() {
+  const {upper,lower} = state.slots;
+  return upper && lower ? Math.max(0,.05*(lower - upper)).toFixed(3).replace(/0$/,'') + ' mm' : '';
+}
+const result = g => g.id === 'EF' ? compensation() : state.picks[g.id] || '';
+
+let selected = swatches[0], back = false;
+const cells = new Map(), results = new Map();
+$('plate').style.setProperty('--w',plate.w);
+$('plate').style.setProperty('--h',plate.h);
+$('sheet').setAttribute('viewBox','0 0 ' + plate.w + ' ' + plate.h);
+$('frame').setAttribute('d',plate.frame);
+$('gauge').setAttribute('d',plate.gauge);
+const measure = document.createElement('canvas').getContext('2d');
+const size = (text,room,most,font) => { measure.font = font + ' 100px Arial'; return Math.min(most,100*room/measure.measureText(text).width); };
+// Fit each code and value to its swatch, on two lines if needed. Sizes are printed millimeters.
+const fits = {}, names = {};
+for (const s of swatches) {
+  s.tall = s.h > 60;
+  const room = (s.tall ? s.h : s.w) - 1.2;
+  let text = s.value, fit = size(text,room,2.9,'500');
+  if (fit < 2.2) {
+    text = text.includes(' · ') ? text.replace(' · ','\n') : text.replace(' ','\n');
+    fit = Math.min(...text.split('\n').map(line => size(line,room,2.6,'500')));
+  }
+  s.text = text;
+  fits[s.test] = Math.min(fit,fits[s.test] || 9);
+  names[s.test] = Math.min(size(s.code,room,3.1,'700'),names[s.test] || 9);
+}
+for (const s of swatches) {
+  const g = s.of, button = el('button','spot ' + g.group + (s.tall ? ' tall' : '') + (s.test === 'EF' ? ' through' : ''));
+  button.title = s.code + ' · ' + g.name + ' · ' + s.value + ' · ' + g.side + spoken(s);
+  button.setAttribute('aria-label',button.title);
+  button.innerHTML = '<svg class="check" aria-hidden="true" viewBox="0 0 16 16"><path d="M2 8l4 4 8-9" stroke="currentColor" stroke-width="2.5" fill="none"/></svg>';
+  button.style.setProperty('--fit',fits[s.test].toFixed(2));
+  button.style.setProperty('--name',names[s.test].toFixed(2));
+  button.append(el('span','code',s.code),el('span','value',s.text));
+  button.style.top = 100*s.y/plate.h + '%';
+  button.style.width = 100*s.w/plate.w + '%';
+  button.style.height = 100*s.h/plate.h + '%';
+  button.onclick = () => select(s);
+  button.onkeydown = e => {
+    const dx = {ArrowLeft:-1,ArrowRight:1}[e.key] || 0, dy = {ArrowUp:-1,ArrowDown:1}[e.key] || 0;
+    if (!dx && !dy) return;
+    e.preventDefault();
+    const next = beside(s,back ? -dx : dx,dy);
+    if (next) select(next,true);
+  };
+  cells.set(s.code,button);
+}
+$('board').append(...cells.values());
+// The closest swatch in one direction. Sideways distance counts more, so the arrows stay in their row or column.
+function beside(s,dx,dy) {
+  let best = null, least = Infinity;
+  for (const t of swatches) {
+    const x = t.x + t.w/2 - s.x - s.w/2, y = t.y + t.h - s.y - s.h;
+    const ahead = x*dx + y*dy, off = Math.abs(x*dy) + Math.abs(y*dx);
+    if (ahead > 1 && ahead + 4*off < least) { least = ahead + 4*off; best = t; }
+  }
+  return best;
+}
+for (const g of groups) {
+  const item = el('button','item ' + g.group), first = g.members[0].code, last = g.members.at(-1).code;
+  const shapes = el('span','shapes'), out = el('span','result'), verdict = el('span','verdict');
+  shapes.innerHTML = [...new Set(g.members.map(s => s.icon))].filter(Boolean).map(shape).join('');
+  item.append(el('span','code',first === last ? first : first + '–' + number(g.members.at(-1))),el('span','name',g.name),shapes,el('span','side',g.side));
+  item.append(out,verdict);
+  for (const node of [out,verdict]) node.classList.toggle('none',!!g.reference);
+  item.onclick = () => select(byCode.get(state.picks[g.id]) || g.members[0],true);
+  results.set(g,{out,verdict});
+  $('legend').append(item);
+}
+function layout(mirror) {
+  document.body.classList.toggle('reverse',mirror);
+  for (const s of swatches) cells.get(s.code).style.left = 100*(mirror ? plate.w - s.x - s.w : s.x)/plate.w + '%';
+}
+function reveal(button,focus) {
+  if (focus) button.focus({preventScroll:true});
+  const box = document.querySelector('.map-scroll');
+  const b = button.getBoundingClientRect(), p = box.getBoundingClientRect(), panel = document.querySelector('.detail').offsetHeight;
+  if (b.left < p.left + 2 || b.right > p.right - 2) box.scrollLeft += b.left - p.left + (b.width - p.width)/2;
+  if (focus && (b.top < 0 || b.bottom > innerHeight - panel - 10)) scrollBy(0,b.top - (innerHeight - panel - b.height)/2);
+}
+function view(mirror) {
+  back = mirror;
+  layout(back);
+  $('front').setAttribute('aria-pressed',!back);
+  $('back').setAttribute('aria-pressed',back);
+  $('orientation').textContent = back ? 'Diamond hole at upper right. The map is mirrored left to right.' : 'Diamond hole at upper left. A shape starts each row. The marks under a swatch give its place in the row. A wide mark is 5. A triangle marks the identical swatches.';
+  reveal(cells.get(selected.code),false);
+}
+function select(s,focus=false) {
+  selected = s;
+  const button = cells.get(s.code), g = s.of;
+  for (const cell of cells.values()) {
+    const active = button === cell;
+    cell.tabIndex = active ? 0 : -1;
+    cell.classList.toggle('current',active);
+    cell.setAttribute('aria-pressed',active);
+  }
+  $('summary').className = 'summary ' + g.group;
+  const name = el('span','code');
+  name.innerHTML = marking(s);
+  name.append(s.code + ' · ' + g.side);
+  $('summary').replaceChildren(name,el('div','readout',s.value));
+  $('setting').textContent = g.name + ' · ' + g.setting;
+  $('note').textContent = g.note;
+  $('controls').hidden = !!g.reference;
+  $('pick').hidden = s.test === 'EF' || !!s.reference;
+  $('slots').hidden = s.test !== 'EF';
+  for (const k of ['upper','lower']) $(k).value = state.slots[k] || '';
+  $('verdict').value = state.verdicts[g.id] || '';
+  refresh();
+  reveal(button,focus);
+}
+function refresh() {
+  let total = 0;
+  for (const s of swatches) cells.get(s.code).classList.toggle('picked',state.picks[s.of.id] === s.code);
+  for (const [g,{out,verdict}] of results) {
+    out.textContent = result(g);
+    verdict.textContent = state.verdicts[g.id] || '';
+    if (out.textContent || verdict.textContent) total++;
+  }
+  const g = selected.of, previous = state.picks[g.id], picked = previous === selected.code;
+  if (selected.test === 'EF') $('summary').lastChild.textContent = compensation() || selected.value;
+  $('pick').setAttribute('aria-pressed',picked);
+  $('pick').textContent = picked ? 'Remove ' + selected.code : 'Pick ' + selected.code;
+  $('pick').title = previous && !picked ? 'Replace ' + previous : '';
+  $('total').textContent = total;
+  $('export').disabled = !total;
+  $('storage').textContent = (persistent ? 'Picks are saved in this browser.' : 'Picks are held in this tab only.') + ' Export a CSV to keep a record for this filament.';
+}
+$('pick').onclick = () => {
+  const g = selected.of;
+  if (state.picks[g.id] === selected.code) delete state.picks[g.id];
+  else state.picks[g.id] = selected.code;
+  save();
+};
+$('verdict').onchange = () => {
+  if ($('verdict').value) state.verdicts[selected.of.id] = $('verdict').value;
+  else delete state.verdicts[selected.of.id];
+  save();
+};
+for (const k of ['upper','lower']) $(k).oninput = () => {
+  const v = +$(k).value;
+  if (v >= 1 && v <= 7) state.slots[k] = v;
+  else delete state.slots[k];
+  save();
+};
+$('export').onclick = () => {
+  const rows = [['Code','Test','Setting','Value','Verdict','Inspect','Notes']];
+  for (const g of groups) {
+    const code = g.id === 'EF' ? 'EF' : state.picks[g.id] || '', value = g.id === 'EF' ? compensation() : byCode.get(code)?.value || '';
+    if (value || state.verdicts[g.id]) rows.push([code,g.name,g.setting,value,state.verdicts[g.id] || '',g.side,g.note]);
+  }
+  const csv = rows.map(row => row.map(v => '"' + v.replaceAll('"','""') + '"').join(',')).join('\r\n') + '\r\n';
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(new Blob(['\uFEFF' + csv],{type:'text/csv;charset=utf-8'}));
+  link.download = 'H3C-V2-picks.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href),5000);
+};
+$('lookup').onsubmit = event => {
+  event.preventDefault();
+  const input = $('search'), code = input.value.trim().toUpperCase();
+  const s = byCode.get(code) || swatches.find(t => t.test === code);
+  if (s) { input.value = ''; select(s,true); }
+  else { input.setCustomValidity('Enter a code from the map such as TF12 or a test such as TF.'); input.reportValidity(); }
+};
+$('search').oninput = () => $('search').setCustomValidity('');
+$('front').onclick = () => view(false);
+$('back').onclick = () => view(true);
+$('print').onclick = () => print();
+addEventListener('beforeprint',() => { if (back) layout(false); });
+addEventListener('afterprint',() => { if (back) view(true); });
+$('count').textContent = swatches.length;
+view(false);
+select(byCode.get('C1'));
+</script>
+</body>
+</html>
